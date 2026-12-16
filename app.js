@@ -585,7 +585,7 @@ function renderPedidos(){
       <div class="tot"><span>${p.pago ? '✓ Pago' : 'Pagamento pendente'} · ${esc(p.pagamento)}</span><b>${kz(p.total)}</b></div>
       ${p.pago && concluido && !avaliadas[p.num] ? `<div style="display:flex;gap:4px;margin-top:8px;align-items:center;flex-wrap:wrap">
         <span style="font-size:10.5px;color:var(--suave)">Avalia este pedido:</span>
-        ${[1,2,3,4,5].map(n => `<button style="font-size:17px;color:var(--ouro-2);padding:0 2px" onclick="avaliarPedido(${jsAttr(p.num)},${n})" aria-label="${n} estrelas">?</button>`).join('')}
+        ${[1,2,3,4,5].map(n => `<button style="font-size:17px;color:var(--ouro-2);padding:0 2px" onclick="avaliarPedido(${jsAttr(p.num)},${n})" aria-label="${n} estrelas">★</button>`).join('')}
       </div>` : ''}
       <div class="painel-feitas" style="margin-top:8px">
         <button class="painel-acao" onclick="repetirPedido(${jsAttr(p.num)})">Pedir outra vez</button>
@@ -1157,9 +1157,9 @@ function onboardingHTML(){
   const novo = localStorage.getItem(K('bemvindo')) !== '1';
   return `<div class="adm-bloco">
     <h3>Preparar a loja <span class="adm-contagem">${feitos}/${passos.length}</span></h3>
-    ${novo ? `<p class="dica" style="margin-bottom:8px">Bem-vindo ao PITAAKI ?? Configura a loja em poucos minutos: o progresso aparece aqui.</p>` : ''}
+    ${novo ? `<p class="dica" style="margin-bottom:8px">Bem-vindo ao PITAAKI 👋 Configura a loja em poucos minutos: o progresso aparece aqui.</p>` : ''}
     <div class="mk-barra" style="margin-bottom:10px"><i style="width:${Math.round(feitos / passos.length * 100)}%"></i></div>
-    ${passos.map(([rot, ok, aba]) => `<div class="linha-top"><span>${ok ? '?' : '?'} ${esc(rot)}</span>${ok ? '' : `<button class="mini-link" onclick="abrirAdminAba('${aba}')">abrir</button>`}</div>`).join('')}
+    ${passos.map(([rot, ok, aba]) => `<div class="linha-top"><span>${ok ? '✓' : '○'} ${esc(rot)}</span>${ok ? '' : `<button class="mini-link" onclick="abrirAdminAba('${aba}')">abrir</button>`}</div>`).join('')}
     ${novo ? `<button class="adm-add-foto" style="margin-top:10px" onclick="localStorage.setItem(K('bemvindo'),'1');renderAdmin()">Entendi</button>` : ''}
   </div>`;
 }
@@ -1303,8 +1303,8 @@ function menuAdminHTML(){
             <div class="adm-fotos">
               ${(m.fotos || []).map((f, ix) => `<span class="adm-thumb"><img src="${esc(resolverFoto(f))}"><button onclick="removerFoto(${jsAttr(m.id)}, ${ix})">×</button></span>`).join('')}
               <label class="adm-add-foto">+ Upload<input type="file" accept="image/*" multiple hidden onchange="adicionarFotos(${jsAttr(m.id)}, this)"></label>
-              <button class="adm-add-foto" onclick="buscarFotos(${jsAttr(m.id)})">?? Buscar</button>
-              <button class="adm-add-foto" onclick="gerarFoto(${jsAttr(m.id)})">? Gerar</button>
+              <button class="adm-add-foto" onclick="buscarFotos(${jsAttr(m.id)})">🔎 Buscar</button>
+              <button class="adm-add-foto" onclick="gerarFoto(${jsAttr(m.id)})">✨ Gerar</button>
             </div>
             <div class="escolha-fotos" id="escolha-${esc(m.id)}"></div>
           </div>
@@ -1329,7 +1329,7 @@ function kdsHTML(){
       <ul>${p.itens.map(i => `<li><b>${i.qtd}×</b> ${esc(i.nome)}${i.detalhes ? `<small>${esc(i.detalhes)}</small>` : ''}</li>`).join('')}</ul>
       <div class="kds-acoes">
         ${p.pago ? '' : `<button class="painel-acao" onclick="confirmarPagamento(${jsAttr(p.num)})">Pago</button>`}
-        <button class="painel-acao" onclick="avancarPedido(${ix})">Pronto ?</button>
+        <button class="painel-acao" onclick="avancarPedido(${ix})">Pronto →</button>
       </div>
     </div>`).join('') : `<div class="vazio-prof">Sem pedidos em preparo.</div>`}
   </div>`;
