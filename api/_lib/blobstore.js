@@ -1,18 +1,24 @@
-// Armazenamento de dados do PITAAKI.
+// Armazenamento de dados do PITAAKI, com fornecedor configurável:
 //
-// Produção (Vercel): Vercel Blob.
-//   - documentos JSON cifrados com AES-256-GCM (APP_SECRET) antes de irem para o Blob;
-//   - fotos públicas em Blob.
-// Desenvolvimento/local (sem BLOB_READ_WRITE_TOKEN): ficheiros em .dados/ e uploads/.
+// 1) Cloudflare R2 (recomendado, grátis até 10 GB)
+//    R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET
+//    (R2_PUBLIC_URL opcional, para servir as fotos do menu por URL público)
+//    - documentos JSON cifrados com AES-256-GCM (APP_SECRET) antes de sair do servidor;
+//    - API compatível com S3 (@aws-sdk/client-s3).
+//
+// 2) Vercel Blob (BLOB_READ_WRITE_TOKEN) - mantido para compatibilidade.
+//
+// 3) Ficheiros locais (.dados/ e uploads/) quando nenhum está configurado (dev/testes).
 //
 // Um documento lógico é identificado por uma chave, ex.: "tenants/kuzola/menu".
-// No Blob fica em "tenants/kuzola/menu.enc"; localmente em ".dados/tenants/kuzola/menu.json".
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
 const crypto = require('crypto');
 
-const emBlob = () => !!process.env.BLOB_READ_WRITE_TOKEN;
+const emR2 = () => !!(process.env.R2_ACCOUNT_ID && process.env.R2_ACCESS_KEY_ID && process.env.R2_SECRET_ACCESS_KEY && process.env.R2_BUCKET);
+const emBlob = () => !emR2() && !!process.env.BLOB_READ_WRITE_TOKEN;
+const fornecedor = () => emR2() ? 'r2' : emBlob() ? 'vercel-blob' : 'local';
 const dirLocal = () => process.env.DADOS_DIR || path.join(process.cwd(), '.dados');
 const dirUploads = () => process.env.UPLOADS_DIR || path.join(process.cwd(), 'uploads');
 const acessoBlob = () => process.env.BLOB_ACCESS || 'public';
@@ -45,10 +51,39 @@ function validarChave(chave) {
   if (typeof chave !== 'string' || !/^[a-z0-9][a-z0-9/_-]{0,180}$/i.test(chave)) throw new Error('Chave inválida');
 }
 
+/* ---------- Cloudflare R2 (S3) ---------- */
+let _s3 = null;
+function r2() {
+  if (_s3) return _s3;
+  const { S3Client } = require('@aws-sdk/client-s3');
+  _s3 = new S3Client({
+    region: 'auto',
+    endpoint: 'https://' + process.env.R2_ACCOUNT_ID + '.r2.cloudflarestorage.com',
+    credentials: { accessKeyId: process.env.R2_ACCESS_KEY_ID, secretAccessKey: process.env.R2_SECRET_ACCESS_KEY },
+  });
+  return _s3;
+}
+async function r2cmd(nome, entrada) {
+  const m = require('@aws-sdk/client-s3');
+  const r = await r2().send(new m[nome]({ Bucket: process.env.R2_BUCKET, ...entrada }));
+  return r;
+}
+async function lerConteudoR2(nome) {
+  try {
+    const r = await r2cmd('GetObjectCommand', { Key: nome });
+    const partes = [];
+    for await (const c of r.Body) partes.push(c);
+    return Buffer.concat(partes).toString('utf8');
+  } catch (e) {
+    if (e && (e.name === 'NoSuchKey' || (e.$metadata && e.$metadata.httpStatusCode === 404))) return null;
+    throw e;
+  }
+}
+
+/* ---------- Vercel Blob ---------- */
 async function sdkBlob() {
   return require('@vercel/blob');
 }
-
 async function lerConteudoBlob(nome) {
   const { get } = await sdkBlob();
   const r = await get(nome, { access: acessoBlob(), token: process.env.BLOB_READ_WRITE_TOKEN, useCache: false });
@@ -58,8 +93,13 @@ async function lerConteudoBlob(nome) {
   return Buffer.concat(partes).toString('utf8');
 }
 
+/* ---------- API comum ---------- */
 async function lerJSON(chave) {
   validarChave(chave);
+  if (emR2()) {
+    const texto = await lerConteudoR2(chave + '.enc');
+    return texto == null ? null : JSON.parse(decifrar(texto));
+  }
   if (!emBlob()) {
     try {
       return JSON.parse(await fsp.readFile(caminhoLocal(chave), 'utf8'));
@@ -75,6 +115,10 @@ async function lerJSON(chave) {
 async function escreverJSON(chave, valor) {
   validarChave(chave);
   const texto = JSON.stringify(valor);
+  if (emR2()) {
+    await r2cmd('PutObjectCommand', { Key: chave + '.enc', Body: cifrar(texto), ContentType: 'application/octet-stream' });
+    return;
+  }
   if (!emBlob()) {
     const p = caminhoLocal(chave);
     await fsp.mkdir(path.dirname(p), { recursive: true });
@@ -94,6 +138,16 @@ async function escreverJSON(chave, valor) {
 async function listar(prefixo) {
   validarChave(prefixo.replace(/\/$/, '') + '/');
   const pre = prefixo.endsWith('/') ? prefixo : prefixo + '/';
+  if (emR2()) {
+    const nomes = [];
+    let ContinuationToken;
+    do {
+      const r = await r2cmd('ListObjectsV2Command', { Prefix: pre, ContinuationToken });
+      (r.Contents || []).forEach(o => nomes.push(o.Key.replace(/\.enc$/, '')));
+      ContinuationToken = r.IsTruncated ? r.NextContinuationToken : undefined;
+    } while (ContinuationToken);
+    return nomes.sort();
+  }
   if (!emBlob()) {
     const base = path.resolve(dirLocal());
     const dir = path.resolve(base, pre);
@@ -125,6 +179,12 @@ async function listar(prefixo) {
 
 async function apagar(chave) {
   validarChave(chave);
+  if (emR2()) {
+    for (const k of [chave + '.enc', chave + '.jpg', chave + '.png', chave + '.webp', chave + '.bin']) {
+      await r2cmd('DeleteObjectCommand', { Key: k }).catch(() => {});
+    }
+    return;
+  }
   if (!emBlob()) {
     try { await fsp.unlink(caminhoLocal(chave)); } catch (e) { if (e.code !== 'ENOENT') throw e; }
     return;
@@ -134,16 +194,23 @@ async function apagar(chave) {
 }
 
 // Lê os últimos `limite` documentos de uma coleção (ex.: pedidos de um tenant).
-// No Blob faz uma única listagem e descarrega em lotes, para não multiplicar operações.
 async function lerColecao(prefixo, limite = 60) {
   const pre = prefixo.endsWith('/') ? prefixo : prefixo + '/';
   validarChave(pre);
-  if (!emBlob()) {
+  if (!emBlob() && !emR2()) {
     const nomes = await listar(pre);
     const docs = [];
     for (const n of nomes.slice(-500)) {
       const d = await lerJSON(n);
       if (d) docs.push(d);
+    }
+    return docs;
+  }
+  if (emR2()) {
+    const nomes = await listar(pre);
+    const docs = [];
+    for (const n of nomes.slice(-limite)) {
+      try { const d = await lerJSON(n); if (d) docs.push(d); } catch (e) {}
     }
     return docs;
   }
@@ -174,6 +241,11 @@ async function guardarFicheiro(chave, buffer, contentType) {
   validarChave(chave);
   const ext = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' })[contentType] || 'bin';
   const nome = chave + '.' + ext;
+  if (emR2()) {
+    await r2cmd('PutObjectCommand', { Key: nome, Body: buffer, ContentType: contentType });
+    const base = String(process.env.R2_PUBLIC_URL || '').replace(/\/$/, '');
+    return base ? base + '/' + nome : null;
+  }
   if (!emBlob()) {
     const base = path.resolve(dirUploads());
     const p = path.resolve(base, nome);
@@ -193,4 +265,4 @@ async function guardarFicheiro(chave, buffer, contentType) {
   return r.url;
 }
 
-module.exports = { lerJSON, escreverJSON, lerColecao, listar, apagar, guardarFicheiro, emBlob };
+module.exports = { lerJSON, escreverJSON, lerColecao, listar, apagar, guardarFicheiro, emBlob, fornecedor };

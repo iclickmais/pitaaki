@@ -57,21 +57,30 @@ npm test                 # testes da API + fumo do frontend (jsdom)
   pedido é confirmado pelo master em **Lojas** e ativa o agente por 30 dias.
 - **Multi-loja**: cada hamburgueria vive num caminho (`/kuzola`, `/sabor-do-norte`).
 
-## Onde ficam os dados (Vercel Blob)
+## Onde ficam os dados (Cloudflare R2 · ou Vercel Blob)
+
+Fornecedor por variáveis de ambiente, sem mudar código:
+
+- **Cloudflare R2** (recomendado, grátis até 10 GB): `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` e, para servir fotos, `R2_PUBLIC_URL`.
+- **Vercel Blob**: `BLOB_READ_WRITE_TOKEN`.
+- Sem nada: ficheiros locais em `.dados/` e `uploads/` (desenvolvimento e testes).
 
 ```
-tenants/<loja>/menu.enc              menu
-tenants/<loja>/tenant.enc            marca, contactos, logo, tema
-tenants/<loja>/equipa.enc            equipa e convites
-tenants/<loja>/pedidos/<KZ-...>.enc  um ficheiro por encomenda
-tenants/<loja>/fotos/<hash>.jpg      fotos do menu (público)
+tenants/<loja>/menu.enc               menu
+tenants/<loja>/tenant.enc             marca, contactos, logo, tema
+tenants/<loja>/equipa.enc             equipa e convites
+tenants/<loja>/pedidos/<KZ-...>.enc   um ficheiro por encomenda
+tenants/<loja>/avaliacoes/<KZ-...>.enc avaliações dos clientes
+tenants/<loja>/fotos/<hash>.jpg       fotos do menu
+plataforma/equipa.enc                donos da plataforma
+plataforma/erros/<...>.enc           erros do frontend
 ```
 
 - Os documentos JSON são **cifrados com AES-256-GCM** (`APP_SECRET`) antes de irem
-  para o Blob: quem tiver acesso ao store não lê os pedidos nem os clientes.
+  para o armazenamento: quem tiver acesso ao bucket não lê os pedidos nem os clientes.
 - Um ficheiro por pedido evita conflitos de escrita; cada pedido tem número único.
-- Sem `BLOB_READ_WRITE_TOKEN` (desenvolvimento local), tudo é guardado em
-  `.dados/` e as imagens em `uploads/`.
+- Para mudar de fornecedor basta trocar as variáveis de ambiente: a camada é
+  `api/_lib/blobstore.js`.
 
 > O Blob é armazenamento de objetos, não uma base de dados transacional. Para
 > esta escala (pedidos de um restaurante) chega bem; se um dia precisares de
