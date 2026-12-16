@@ -5,6 +5,7 @@
   --raio:18px; --rapido:.18s ease; --sombra:0 18px 40px rgba(0,0,0,.45);
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--ouro);outline-offset:2px;border-radius:6px}
 html,body{height:100%}
 body{
   font-family:Inter,system-ui,-apple-system,sans-serif;background:var(--fundo);color:var(--creme);
@@ -473,6 +474,24 @@ details.adm-bloco>summary::-webkit-details-marker{display:none}
 .qr-flyer .base-flyer{margin-top:6px;font-size:7.5px;letter-spacing:.18em;text-transform:uppercase;color:rgba(185,172,152,.6)}
 .moradas-fav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
 .moradas-fav button{font-size:10.5px;border:1px solid var(--linha);border-radius:99px;padding:5px 10px;color:var(--suave);background:var(--superficie)}
+/* Modo cozinha (KDS) */
+.kds-topo{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 18px 12px;padding:12px 14px;border:1px solid var(--linha);border-radius:16px;background:var(--cartao);font-family:Fraunces,Georgia,serif;font-size:18px}
+.kds-grelha{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin:0 18px 14px}
+.kds-card{background:var(--cartao);border:1px solid var(--linha);border-radius:16px;padding:14px}
+.kds-cab{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+.kds-num{font-family:Fraunces,Georgia,serif;font-size:17px}
+.kds-modo{font-size:10.5px;color:var(--suave);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+.kds-card ul{list-style:none;display:flex;flex-direction:column;gap:6px;font-size:13.5px}
+.kds-card li{display:flex;gap:6px;flex-wrap:wrap;align-items:baseline}
+.kds-card li b{color:var(--ouro-2)}
+.kds-card li small{width:100%;color:var(--suave);font-size:11px}
+.kds-acoes{display:flex;gap:6px;margin-top:12px}
+/* Esqueletos de carregamento */
+.skel{pointer-events:none}
+.skel-arte,.skel-linha{background:linear-gradient(100deg,var(--cartao) 30%,var(--superficie) 50%,var(--cartao) 70%);background-size:200% 100%;animation:skel 1.2s infinite}
+.skel-linha{height:12px;border-radius:6px;margin:8px 12px 0}
+.skel-linha.curta{width:55%}
+@keyframes skel{from{background-position:180% 0}to{background-position:-20% 0}}
 
 /* ---------- Splash ---------- */
 .splash{position:fixed;inset:0;z-index:100;min-height:100dvh;background:#14100C;transition:opacity .55s ease, visibility .55s}

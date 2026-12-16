@@ -1,4 +1,4 @@
-/* Sincronização com o servidor (Vercel Blob via /api).
+﻿/* Sincronização com o servidor (Vercel Blob via /api).
    O painel liga-se com a chave de administração; o menu, a equipa,
    os dados da loja e os pedidos passam a ser partilhados entre dispositivos.
    Sem servidor (file:// ou API em falta) tudo continua a funcionar em local. */
@@ -11,6 +11,7 @@
     del: k => { try { localStorage.removeItem(TEN + '_' + k); } catch (e) {} },
   };
   const online = location.protocol !== 'file:';
+  if (online) window.__sincronizando = true;
   const inicioSync = Date.now();
   const token = () => loja.get('api_token') || '';
   const ligado = () => online && !!token();
@@ -123,15 +124,18 @@
     },
     /* Conta: donos da plataforma e a minha conta. */
     async recuperarConta(login, codigo, novaSenha) {
-      return chamar('POST', '/recuperar', { tenant: TEN, login, codigo, novaSenha });
+      return chamar('POST', '/conta', { acao: 'recuperar', tenant: TEN, login, codigo, novaSenha });
     },
     contaInfo() { return chamar('GET', '/conta'); },
     contaMudarSenha(senhaAtual, novaSenha) { return chamar('POST', '/conta', { acao: 'mudar-senha', senhaAtual, novaSenha }); },
     contaReporSenha(login, novaSenha) { return chamar('POST', '/conta', { acao: 'repor-senha', login, novaSenha }); },
     contaGerarRecuperacao() { return chamar('POST', '/conta', { acao: 'gerar-recuperacao' }); },
     /* Avaliações. */
-    carregarAvaliacoes() { return chamar('GET', '/avaliacoes?tenant=' + encodeURIComponent(TEN)); },
-    moderarAvaliacao(num, acao) { return chamar('PATCH', '/avaliacoes', { tenant: TEN, num, acao }); },
+    carregarAvaliacoes() { return chamar('GET', '/clube?tenant=' + encodeURIComponent(TEN) + '&avaliacoes=1'); },
+    moderarAvaliacao(num, acao) { return chamar('PATCH', '/clube', { tenant: TEN, acao: 'moderar-avaliacao', num, moderar: acao }); },
+    /* Erros do frontend (monitorização). */
+    carregarErros() { return chamar('GET', '/erros'); },
+    limparErro(chave) { return chamar('DELETE', '/erros?chave=' + encodeURIComponent(chave)); },
     async criarMasterConta(nome, email, senha) {
       const j = await chamar('POST', '/equipa', { acao: 'criar-master', tenant: TEN, nome, email, senha });
       loja.set('api_token', j.token);
@@ -162,6 +166,8 @@
           if (typeof aplicarMarca === 'function') aplicarMarca();
         }
       } catch (e) {}
+      window.__sincronizando = false;
+      if (typeof renderMenu === 'function') renderMenu();
     },
 
     async puxarTudo() {
@@ -359,3 +365,4 @@
   if (ligado()) setTimeout(() => SYNC.puxarTudo(), 300);
   else setTimeout(() => SYNC.puxarPublico(), 300);
 })();
+

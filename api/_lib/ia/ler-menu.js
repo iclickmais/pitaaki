@@ -1,5 +1,5 @@
 // Lê um menu em foto e devolve o texto (Gemini).
-const { lerCorpo, responder, metodoPermitido, exigirAdmin } = require('./_lib/http');
+const { lerCorpo, responder, metodoPermitido, exigirAdmin } = require('../http');
 
 module.exports = async (req, res) => {
   if (!metodoPermitido(req, res, 'POST')) return;

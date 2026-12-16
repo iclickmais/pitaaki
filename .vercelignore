@@ -1,7 +1,6 @@
 .env
-.env.local
-.dados/
-uploads/
-tests/
-README.md
-servidor-local.js
+.env.*
+.dados
+uploads
+node_modules
+tests

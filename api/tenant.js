@@ -43,6 +43,9 @@ function limparTenant(d) {
     const dias = Array.isArray(d.horario.dias) ? [...new Set(d.horario.dias.map(Number).filter(n => n >= 0 && n <= 6))] : [0, 1, 2, 3, 4, 5, 6];
     if (abre && fecha) t.horario = { abre, fecha, dias };
   }
+  if (Array.isArray(d.feriados)) {
+    t.feriados = [...new Set(d.feriados.filter(x => /^\d{4}-\d{2}-\d{2}$/.test(String(x))))].slice(0, 60);
+  }
   if (d.taxaEntrega != null && d.taxaEntrega !== '') {
     const tx = Math.round(+d.taxaEntrega);
     if (Number.isFinite(tx)) t.taxaEntrega = Math.max(0, Math.min(100000, tx));

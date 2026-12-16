@@ -2,7 +2,7 @@
 // A chave vive em GROQ_API_KEY (variável de ambiente), nunca no browser.
 const SISTEMA = 'Catalogas menus de restaurantes. Responde APENAS JSON: {"itens":[{"nome":"","cat":"Burgers|Acompanhamentos|Bebidas|Sobremesas|Outros","desc":"","preco":0,"tag":""}]}. Preços em kwanzas como inteiro. Categoriza em português. Mantém os nomes originais dos pratos.';
 const SISTEMA_COMPRAS = 'Catalogas listas de compras e faturas de restaurantes. Responde APENAS JSON: {"itens":[{"nome":"","qtd":0,"precoCompra":0}]}. Usa os nomes dos produtos como aparecem no documento (arroz, óleo, carne, gás...). qtd é a quantidade comprada (inteiro, mínimo 1). precoCompra é o preço unitário em kwanzas (inteiro, 0 se não souberes). Não inventes produtos.';
-const { responder, metodoPermitido, exigirAdmin } = require('./_lib/http');
+const { responder, metodoPermitido, exigirAdmin } = require('../http');
 
 async function lerCorpo(req) {
   if (req.body && typeof req.body === 'object') return req.body;

@@ -2,7 +2,7 @@
 // POST { base64, tipo } -> { texto }
 const mammoth = require('mammoth');
 const JSZip = require('jszip');
-const { exigirAdmin } = require('./_lib/http');
+const { exigirAdmin } = require('../http');
 
 function lerCorpo(req) {
   if (req.body) {

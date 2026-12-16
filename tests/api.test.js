@@ -1,4 +1,4 @@
-// Testes da API do PITAAKI (armazenamento local, sem Vercel Blob).
+﻿// Testes da API do PITAAKI (armazenamento local, sem Vercel Blob).
 // Executar: npm test   (ou: node --test tests/)
 const test = require('node:test');
 const assert = require('node:assert');
@@ -22,11 +22,10 @@ const tenantApi = require('../api/tenant');
 const uploadApi = require('../api/upload');
 const clubeApi = require('../api/clube');
 const imagemApi = require('../api/imagem');
-const catalogarApi = require('../api/catalogar');
+const iaMenuApi = require('../api/ia-menu');
 const pushApi = require('../api/push');
 const contaApi = require('../api/conta');
-const recuperarApi = require('../api/recuperar');
-const avaliacoesApi = require('../api/avaliacoes');
+const errosApi = require('../api/erros');
 const { enviarPush } = require('../api/_lib/push');
 
 function pedido(extra = {}) {
@@ -489,11 +488,11 @@ test('funções de IA exigem sessão de admin', async () => {
   const casos = [
     [imagemApi, { acao: 'gerar', prompt: 'burger' }],
     [imagemApi, { acao: 'buscar', q: 'burger' }],
-    [catalogarApi, { texto: 'Cheeseburger 4500' }],
+    [iaMenuApi, { texto: 'Cheeseburger 4500' }, { acao: 'catalogar' }],
   ];
-  for (const [fn, corpo] of casos) {
+  for (const [fn, corpo, query] of casos) {
     const r = resposta();
-    await fn(pedido({ body: corpo }), r);
+    await fn(pedido({ body: corpo, query: query || {} }), r);
     assert.equal(r.statusCode, 401);
   }
 });
@@ -517,37 +516,67 @@ test('avaliações: cliente avalia o pedido e o dono aprova', async () => {
 
   // Telefone que não é o do pedido: recusado.
   r = resposta();
-  await avaliacoesApi(pedido({ headers: ip, body: { tenant: 'loja-aval', num: 'KZ-AVAL01', tel: '999999999', estrelas: 5 } }), r);
+  await clubeApi(pedido({ headers: ip, body: { acao: 'avaliar', tenant: 'loja-aval', num: 'KZ-AVAL01', tel: '999999999', estrelas: 5 } }), r);
   assert.equal(r.statusCode, 403);
 
   r = resposta();
-  await avaliacoesApi(pedido({ headers: ip, body: { tenant: 'loja-aval', num: 'KZ-AVAL01', tel: '923777888', estrelas: 4, texto: 'Boa' } }), r);
+  await clubeApi(pedido({ headers: ip, body: { acao: 'avaliar', tenant: 'loja-aval', num: 'KZ-AVAL01', tel: '923777888', estrelas: 4, texto: 'Boa' } }), r);
   assert.equal(r.statusCode, 201);
 
   // Não se avalia duas vezes.
   r = resposta();
-  await avaliacoesApi(pedido({ headers: ip, body: { tenant: 'loja-aval', num: 'KZ-AVAL01', tel: '923777888', estrelas: 5 } }), r);
+  await clubeApi(pedido({ headers: ip, body: { acao: 'avaliar', tenant: 'loja-aval', num: 'KZ-AVAL01', tel: '923777888', estrelas: 5 } }), r);
   assert.equal(r.statusCode, 409);
 
   // Ainda não aprovada: não aparece ao público.
   r = resposta();
-  await avaliacoesApi({ method: 'GET', headers: {}, query: { tenant: 'loja-aval', publico: '1' } }, r);
+  await clubeApi({ method: 'GET', headers: {}, query: { tenant: 'loja-aval', avaliacoes: '1', publico: '1' } }, r);
   assert.equal(r.body.total, 0);
 
   // Só o admin vê a lista completa e aprova.
   r = resposta();
-  await avaliacoesApi({ method: 'GET', headers: {}, query: { tenant: 'loja-aval' } }, r);
+  await clubeApi({ method: 'GET', headers: {}, query: { tenant: 'loja-aval', avaliacoes: '1' } }, r);
   assert.equal(r.statusCode, 401);
 
   r = resposta();
-  await avaliacoesApi(pedido({ method: 'PATCH', headers: auth(), body: { tenant: 'loja-aval', num: 'KZ-AVAL01', acao: 'aprovar' } }), r);
+  await clubeApi(pedido({ method: 'PATCH', headers: auth(), body: { acao: 'moderar-avaliacao', tenant: 'loja-aval', num: 'KZ-AVAL01', moderar: 'aprovar' } }), r);
   assert.equal(r.statusCode, 200);
 
   r = resposta();
-  await avaliacoesApi({ method: 'GET', headers: {}, query: { tenant: 'loja-aval', publico: '1' } }, r);
+  await clubeApi({ method: 'GET', headers: {}, query: { tenant: 'loja-aval', avaliacoes: '1', publico: '1' } }, r);
   assert.equal(r.body.media, 4);
   assert.equal(r.body.total, 1);
   assert.equal(r.body.avaliacoes[0].texto, 'Boa');
+});
+
+test('erros do frontend: registar (público) e ler/limpar (admin)', async () => {
+  const ip = { 'x-forwarded-for': '192.0.2.70' };
+  let r = resposta();
+  await errosApi(pedido({ headers: ip, body: { mensagem: 'Falhou', pilha: 'stack', url: 'https://loja.test/x', loja: 'kuzola' } }), r);
+  assert.equal(r.statusCode, 201);
+
+  r = resposta();
+  await errosApi({ method: 'GET', headers: {}, query: {} }, r);
+  assert.equal(r.statusCode, 401);
+
+  r = resposta();
+  await errosApi({ method: 'GET', headers: auth(), query: {} }, r);
+  assert.equal(r.statusCode, 200);
+  const erro = r.body.erros[0];
+  assert.equal(erro.mensagem, 'Falhou');
+
+  // Só se apagam chaves de erros.
+  r = resposta();
+  await errosApi({ method: 'DELETE', headers: auth(), query: { chave: 'tenants/kuzola/menu' } }, r);
+  assert.equal(r.statusCode, 400);
+
+  r = resposta();
+  await errosApi({ method: 'DELETE', headers: auth(), query: { chave: erro.chave } }, r);
+  assert.equal(r.statusCode, 200);
+
+  r = resposta();
+  await errosApi({ method: 'GET', headers: auth(), query: {} }, r);
+  assert.equal(r.body.erros.length, 0);
 });
 
 test('push: chave pública e subscrição só com admin', async () => {
@@ -636,17 +665,17 @@ test('recuperação: código de uso único repõe a senha', async () => {
 
   // Código errado não passa.
   r = resposta();
-  await recuperarApi(pedido({ headers: ip, body: { login: '921346544', codigo: 'REC-ERRADO', novaSenha: 'NovaSenha1' } }), r);
+  await contaApi(pedido({ headers: ip, body: { acao: 'recuperar', login: '921346544', codigo: 'REC-ERRADO', novaSenha: 'NovaSenha1' } }), r);
   assert.equal(r.statusCode, 401);
 
   r = resposta();
-  await recuperarApi(pedido({ headers: ip, body: { login: '921346544', codigo, novaSenha: 'NovaSenha1' } }), r);
+  await contaApi(pedido({ headers: ip, body: { acao: 'recuperar', login: '921346544', codigo, novaSenha: 'NovaSenha1' } }), r);
   assert.equal(r.statusCode, 200);
   assert.equal(r.body.tipo, 'dono');
 
   // O código é de uso único.
   r = resposta();
-  await recuperarApi(pedido({ headers: ip, body: { login: '921346544', codigo, novaSenha: 'Outra123' } }), r);
+  await contaApi(pedido({ headers: ip, body: { acao: 'recuperar', login: '921346544', codigo, novaSenha: 'Outra123' } }), r);
   assert.equal(r.statusCode, 401);
 
   // A senha antiga já não entra; a nova sim.
@@ -666,7 +695,7 @@ test('recuperação: código de uso único repõe a senha', async () => {
   await contaApi(pedido({ headers: { authorization: 'Bearer ' + tkG }, body: { acao: 'gerar-recuperacao' } }), r);
   const codG = r.body.codigo;
   r = resposta();
-  await recuperarApi(pedido({ headers: ip, body: { tenant: 'loja-nova', login: 'gestor@loja.ao', codigo: codG, novaSenha: 'gestor999' } }), r);
+  await contaApi(pedido({ headers: ip, body: { acao: 'recuperar', tenant: 'loja-nova', login: 'gestor@loja.ao', codigo: codG, novaSenha: 'gestor999' } }), r);
   assert.equal(r.statusCode, 200);
   assert.equal(r.body.tipo, 'equipa');
 });
@@ -687,3 +716,4 @@ test('um dono repõe a senha do outro dono', async () => {
   assert.equal(r.statusCode, 200);
   assert.equal(r.body.plataforma, true);
 });
+

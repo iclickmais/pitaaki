@@ -88,7 +88,9 @@ function horarioLoja(){
   (Array.isArray(h.dias) ? h.dias : [0,1,2,3,4,5,6]).forEach(d => { mapa[d] = [[min(h.abre), min(h.fecha)]]; });
   return Object.keys(mapa).length ? mapa : HORARIO_PADRAO;
 }
-const lojaAbertaAgora = () => { const a = new Date(); const h = a.getHours() + a.getMinutes()/60; return (horarioLoja()[a.getDay()] || []).some(([i, f]) => h >= i && h < f); };
+const hojeISO = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+const feriadoHoje = () => (TENANTE.feriados || []).includes(hojeISO());
+const lojaAbertaAgora = () => { if (feriadoHoje()) return false; const a = new Date(); const h = a.getHours() + a.getMinutes()/60; return (horarioLoja()[a.getDay()] || []).some(([i, f]) => h >= i && h < f); };
 function atualizarInfoLoja(){
   const ul = document.getElementById('infoEntregas');
   if (!ul) return;
@@ -103,6 +105,7 @@ function atualizarInfoLoja(){
 function estadoLoja(){
   const el = document.getElementById('estadoLoja');
   if (!el) return;
+  if (feriadoHoje()){ el.classList.add('fechado'); el.innerHTML = '<i></i>Fechado hoje (feriado)'; return; }
   const agora = new Date();
   const h = agora.getHours() + agora.getMinutes()/60;
   const horario = horarioLoja();
@@ -211,6 +214,11 @@ function renderMenu(){
   const q = ($('busca').value || '').toLowerCase().trim();
   const lista = menu.filter(m => m.disponivel !== false && (categoriaAtiva==='Tudo'||m.cat===categoriaAtiva) && (!q || (m.nome+' '+m.desc).toLowerCase().includes(q)));
   $('contagemMenu').textContent = lista.length + ' pratos';
+  /* Enquanto a loja sincroniza e ainda não há menu, mostra esqueletos em vez de vazio. */
+  if (window.__sincronizando && !menu.length){
+    $('grelha').innerHTML = Array.from({ length: 6 }, () => '<div class="prato skel"><div class="arte skel-arte"></div><div class="skel-linha"></div><div class="skel-linha curta"></div></div>').join('');
+    return;
+  }
   $('grelha').innerHTML = lista.map((m,i) => {
     const esgotado = m.stock === 0;
     return `
@@ -316,7 +324,7 @@ function renderCarrinho(){
         <h4>${esc(i.nome)}</h4>
         <small>${i.detalhes ? esc(i.detalhes) : '&nbsp;'}</small>
         <div class="linha">
-          <div class="qtd-mini"><button onclick="mudarQtd(${ix},-1)">−</button><span>${i.qtd}</span><button onclick="mudarQtd(${ix},1)">+</button></div>
+          <div class="qtd-mini"><button onclick="mudarQtd(${ix},-1)">-</button><span>${i.qtd}</span><button onclick="mudarQtd(${ix},1)">+</button></div>
           <span class="preco">${kz((i.base+i.extras)*i.qtd)}</span>
         </div>
       </div>
@@ -327,14 +335,14 @@ function renderCarrinho(){
     </div>
     <div class="totais">
       <div class="linha"><span>Subtotal</span><span>${kz(subtotal())}</span></div>
-      ${desconto()?`<div class="linha"><span>Desconto (${CONFIG.promo})</span><span>− ${kz(desconto())}</span></div>`:''}
+      ${desconto()?`<div class="linha"><span>Desconto (${CONFIG.promo})</span><span>- ${kz(desconto())}</span></div>`:''}
       <div class="linha"><span>${modoEntrega==='recolha'?'Recolha na loja':'Entrega'}</span><span>${taxaEntrega()?kz(taxaEntrega()):'Grátis'}</span></div>
       <div class="linha"><span>Carteira cashback</span><span>${kz(cashbackDisponivel())}</span></div>
       ${cashbackDisponivel() ? `<div class="linha"><span>Usar cashback</span><span style="display:flex;gap:6px">
         <button class="chip ${usarCashback ? 'ativo' : ''}" style="padding:4px 10px;font-size:11px" onclick="alternarCashback(true,'carrinho')">Usar</button>
         <button class="chip ${!usarCashback ? 'ativo' : ''}" style="padding:4px 10px;font-size:11px" onclick="alternarCashback(false,'carrinho')">Acumular</button>
       </span></div>` : ''}
-      ${cashbackUsado() ? `<div class="linha"><span>Cashback aplicado</span><span>− ${kz(cashbackUsado())}</span></div>` : ''}
+      ${cashbackUsado() ? `<div class="linha"><span>Cashback aplicado</span><span>- ${kz(cashbackUsado())}</span></div>` : ''}
       <div class="linha total"><span>Total</span><span>${kz(totalCarrinho())}</span></div>
     </div>`;
   $('carrinhoTotal').textContent = kz(totalCarrinho());
@@ -348,7 +356,7 @@ function aplicarPromo(){
   if (promoAplicada){ promoAplicada = false; toast('Código removido'); }
   else {
     const v = ($('promoInput').value || '').trim().toUpperCase();
-    if (v === CONFIG.promo){ promoAplicada = true; toast('10% de desconto aplicado 🎉'); }
+    if (v === CONFIG.promo){ promoAplicada = true; toast('10% de desconto aplicado ??'); }
     else { toast('Código inválido'); return; }
   }
   guardar(); renderCarrinho();
@@ -401,14 +409,14 @@ function renderCheckout(){
     <div class="campo"><label>Notas (opcional)</label><textarea id="cxNotas" rows="2" oninput="formCheckout.notas=this.value" placeholder="Ex.: tocar à campainha, portão azul…">${esc(formCheckout.notas)}</textarea></div>
     <div class="totais">
       <div class="linha"><span>Subtotal</span><span>${kz(subtotal())}</span></div>
-      ${desconto()?`<div class="linha"><span>Desconto</span><span>− ${kz(desconto())}</span></div>`:''}
+      ${desconto()?`<div class="linha"><span>Desconto</span><span>- ${kz(desconto())}</span></div>`:''}
       <div class="linha"><span>${modoEntrega==='mesa' ? 'Mesa ' + esc(mesaAtual) : modoEntrega==='recolha'?'Recolha':'Entrega'}</span><span>${taxaEntrega()?kz(taxaEntrega()):'Grátis'}</span></div>
       <div class="linha"><span>Carteira cashback</span><span>${kz(cashbackDisponivel())}</span></div>
       ${cashbackDisponivel() ? `<div class="linha"><span>Usar cashback</span><span style="display:flex;gap:6px">
         <button class="chip ${usarCashback ? 'ativo' : ''}" style="padding:4px 10px;font-size:11px" onclick="alternarCashback(true,'checkout')">Usar</button>
         <button class="chip ${!usarCashback ? 'ativo' : ''}" style="padding:4px 10px;font-size:11px" onclick="alternarCashback(false,'checkout')">Acumular</button>
       </span></div>` : ''}
-      ${cashbackUsado() ? `<div class="linha"><span>Cashback aplicado</span><span>− ${kz(cashbackUsado())}</span></div>` : ''}
+      ${cashbackUsado() ? `<div class="linha"><span>Cashback aplicado</span><span>- ${kz(cashbackUsado())}</span></div>` : ''}
       <div class="linha total"><span>Total a pagar</span><span>${kz(totalCarrinho())}</span></div>
     </div>`;
   $('checkoutTotal').textContent = kz(totalCarrinho());
@@ -439,7 +447,7 @@ function resumoMensagem(d){
     ...carrinho.map(i => `${i.qtd}× ${i.nome}${i.detalhes ? ' (' + i.detalhes + ')' : ''} — ${kz((i.base + i.extras) * i.qtd)}`),
     '',
     `Subtotal: ${kz(subtotal())}`,
-    desconto() ? `Desconto: − ${kz(desconto())}` : null,
+    desconto() ? `Desconto: - ${kz(desconto())}` : null,
     `${modoEntrega === 'entrega' ? 'Entrega' : modoEntrega === 'mesa' ? 'Serviço de mesa' : 'Recolha'}: ${taxaEntrega() ? kz(taxaEntrega()) : 'Grátis'}`,
     `*Total: ${kz(totalCarrinho())}*`,
     `Pagamento: ${pagamento}${pagamento === 'Multicaixa Express' && formCheckout.mcx ? ' (' + formCheckout.mcx + ')' : ''}`,
@@ -500,10 +508,10 @@ function mostrarConfirmacao(p){
       <div class="recibo">
         ${p.itens.map(i=>`<div class="linha"><span>${i.qtd}× ${esc(i.nome)}</span><b>${kz(i.total)}</b></div>`).join('')}
         <div class="linha"><span>Subtotal</span><b>${kz(p.subtotal)}</b></div>
-        ${p.desconto?`<div class="linha"><span>Desconto</span><b>− ${kz(p.desconto)}</b></div>`:''}
+        ${p.desconto?`<div class="linha"><span>Desconto</span><b>- ${kz(p.desconto)}</b></div>`:''}
         <div class="linha"><span>${p.modo==='mesa' ? 'Mesa ' + esc(p.mesa || '') : p.modo==='recolha'?'Recolha':'Entrega'}</span><b>${p.entrega?kz(p.entrega):'Grátis'}</b></div>
         <div class="linha" style="font-size:14px;color:var(--creme)"><span>Total</span><b>${kz(p.total)}</b></div>
-        ${p.cashbackUsado ? `<div class="linha"><span>Cashback usado</span><b>− ${kz(p.cashbackUsado)}</b></div>` : ''}
+        ${p.cashbackUsado ? `<div class="linha"><span>Cashback usado</span><b>- ${kz(p.cashbackUsado)}</b></div>` : ''}
         <div class="linha"><span>Cashback</span><b>${p.pago ? 'creditado' : '+' + kz(Math.floor(p.total * fidCfg().cashback / 100)) + ' após confirmação'}</b></div>
         <div class="linha"><span>Pagamento</span><b>${esc(p.pagamento)} · ${p.pago ? 'pago' : 'pendente'}</b></div>
       </div>
@@ -554,7 +562,7 @@ function enviarWhatsApp(num){
     ...p.itens.map(i => `${i.qtd}× ${i.nome}${i.detalhes?' ('+i.detalhes+')':''} — ${kz(i.total)}`),
     '',
     `Subtotal: ${kz(p.subtotal)}`,
-    p.desconto ? `Desconto: − ${kz(p.desconto)}` : null,
+    p.desconto ? `Desconto: - ${kz(p.desconto)}` : null,
     `${p.modo==='entrega'?'Entrega':'Recolha'}: ${p.entrega?kz(p.entrega):'Grátis'}`,
     `*Total: ${kz(p.total)}*`,
     `Pagamento: ${p.pagamento}${p.pago ? ' (pago)' : ' (pendente de confirmação)'}`,
@@ -577,7 +585,7 @@ function renderPedidos(){
       <div class="tot"><span>${p.pago ? '✓ Pago' : 'Pagamento pendente'} · ${esc(p.pagamento)}</span><b>${kz(p.total)}</b></div>
       ${p.pago && concluido && !avaliadas[p.num] ? `<div style="display:flex;gap:4px;margin-top:8px;align-items:center;flex-wrap:wrap">
         <span style="font-size:10.5px;color:var(--suave)">Avalia este pedido:</span>
-        ${[1,2,3,4,5].map(n => `<button style="font-size:17px;color:var(--ouro-2);padding:0 2px" onclick="avaliarPedido(${jsAttr(p.num)},${n})" aria-label="${n} estrelas">★</button>`).join('')}
+        ${[1,2,3,4,5].map(n => `<button style="font-size:17px;color:var(--ouro-2);padding:0 2px" onclick="avaliarPedido(${jsAttr(p.num)},${n})" aria-label="${n} estrelas">?</button>`).join('')}
       </div>` : ''}
       <div class="painel-feitas" style="margin-top:8px">
         <button class="painel-acao" onclick="repetirPedido(${jsAttr(p.num)})">Pedir outra vez</button>
@@ -592,7 +600,7 @@ async function avaliarPedido(num, estrelas){
   let comentario = '';
   try { comentario = prompt('Comentário (opcional):') || ''; } catch (e) {}
   try {
-    const r = await fetch('/api/avaliacoes', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ tenant: TENANTE.id, num, tel: p.tel, estrelas, texto: comentario }) });
+    const r = await fetch('/api/clube', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ acao: 'avaliar', tenant: TENANTE.id, num, tel: p.tel, estrelas, texto: comentario }) });
     if (!r.ok){ const j = await r.json().catch(() => ({})); throw new Error(j.error || ('HTTP ' + r.status)); }
     const av = JSON.parse(localStorage.getItem(K('avaliadas')) || '{}');
     av[num] = estrelas;
@@ -604,14 +612,14 @@ async function avaliarPedido(num, estrelas){
 async function carregarAvaliacoesPublicas(){
   if (location.protocol === 'file:') return;
   try {
-    const r = await fetch('/api/avaliacoes?tenant=' + encodeURIComponent(TENANTE.id) + '&publico=1');
+    const r = await fetch('/api/clube?tenant=' + encodeURIComponent(TENANTE.id) + '&avaliacoes=1&publico=1');
     if (!r.ok) return;
     const j = await r.json();
     const bloco = document.getElementById('infoAvaliacoesBloco');
     if (!j.total || !bloco) return;
     bloco.hidden = false;
-    document.getElementById('infoAvaliacoesMedia').textContent = '★ ' + j.media + ' · ' + j.total + ' avaliação(ões)';
-    document.getElementById('infoAvaliacoesLista').innerHTML = (j.avaliacoes || []).map(a => `<li>${'★'.repeat(a.estrelas)} <b>${esc(a.texto || 'Sem comentário')}</b></li>`).join('');
+  document.getElementById('infoAvaliacoesMedia').textContent = '★ ' + j.media + ' · ' + j.total + ' avaliação(ões)';
+  document.getElementById('infoAvaliacoesLista').innerHTML = (j.avaliacoes || []).map(a => `<li>${'★'.repeat(a.estrelas)} <b>${esc(a.texto || 'Sem comentário')}</b></li>`).join('');
   } catch (e) {}
 }
 
@@ -678,6 +686,7 @@ function renderClube(){
 }
 /* ---------- painel do restaurante ---------- */
 function lojaHTML(){
+  if (modoCozinha) return kdsHTML();
   const pagos = pedidos.filter(p => p.pago);
   const pendentes = pedidos.length - pagos.length;
   const hoje = pagos.filter(p => new Date(p.data).toDateString() === new Date().toDateString());
@@ -697,7 +706,7 @@ function lojaHTML(){
       <div class="stat"><b>${pendentes}</b><span>Por confirmar</span><small>A receber pagamento</small></div>
       <div class="stat"><b>${kz(clube.carteira || 0)}</b><span>Carteira do Clube</span><small>Membro atual</small></div>
     </div>
-    <div class="adm-filtros">${filtros.map(([id, rot]) => `<button class="${filtroPedidos === id ? 'on' : ''}" onclick="filtroPedidos='${id}';renderAdmin()">${rot}${contagem[id] ? ' · ' + contagem[id] : ''}</button>`).join('')}</div>
+  <div class="adm-filtros">${filtros.map(([id, rot]) => `<button class="${filtroPedidos === id ? 'on' : ''}" onclick="filtroPedidos='${id}';renderAdmin()">${rot}${contagem[id] ? ' · ' + contagem[id] : ''}</button>`).join('')}<button onclick="modoCozinha=true;renderAdmin()">Modo cozinha</button></div>
     ${filtrados.length ? filtrados.map(({ p, ix, atual, total }) => {
       const { estados } = estadoAtual(p);
       const concluido = atual === total;
@@ -709,6 +718,7 @@ function lojaHTML(){
         <div class="tot"><span>${p.pago ? '✓ Pago' : 'A receber'} · ${esc(p.pagamento)}${p.cashbackUsado ? ' · cashback ' + kz(p.cashbackUsado) : ''}</span><b>${kz(p.total)}</b></div>
         <div class="painel-feitas">
           <button class="painel-acao" onclick="imprimirPedido(${jsAttr(p.num)})">Talão</button>
+          <button class="painel-acao" onclick="imprimirTermico(${jsAttr(p.num)})">Termal</button>
           ${p.pago ? '' : `<button class="painel-acao" onclick="confirmarPagamento(${jsAttr(p.num)})">Confirmar pagamento</button>`}
           ${concluido ? '' : `<button class="painel-acao" onclick="avancarPedido(${ix})">Avançar estado</button>`}
           <button class="painel-acao apagar" onclick="apagarPedido(${ix})">Apagar</button>
@@ -800,6 +810,9 @@ let convitePendente = null;
 let atividade = [];
 let mostrarAtividade = false;
 let filtroPedidos = 'todos';
+let periodoStats = 'semana';
+let modoCozinha = false;
+let portaSerial = null;
 let atividadeVista = +localStorage.getItem(K('atividade_vista')) || 0;
 const naoLidas = () => atividade.filter(e => (e.d || 0) > atividadeVista).length;
 function marcarAtividadeVista(){
@@ -1078,6 +1091,28 @@ function conteudoAdmin(){
 }
 
 let avaliacoesCache = null;
+let errosCache = null;
+function errosHTML(){
+  if (errosCache === null && window.SYNC && SYNC.ligado()){
+    SYNC.carregarErros()
+      .then(j => { errosCache = j.erros || []; if (abaAdmin === 'lojas') renderAdmin(); })
+      .catch(() => { errosCache = []; });
+  }
+  const lista = errosCache || [];
+  if (!lista.length) return '';
+  return `<div class="adm-bloco">
+    <h3>Erros recentes <span class="adm-contagem">${lista.length}</span></h3>
+    ${lista.slice(0, 6).map(e => `<div class="mk-pag">
+      <span><b>${esc(e.mensagem || 'Erro')}</b><br><small>${e.d ? new Date(e.d).toLocaleString('pt-AO') : ''} · ${esc(e.loja || '')} · ${esc((e.url || '').slice(0, 60))}</small></span>
+      <button class="adm-add-foto" onclick="limparErro(${jsAttr(e.chave)})">limpar</button>
+    </div>`).join('')}
+  </div>`;
+}
+async function limparErro(chave){
+  if (!window.SYNC || !SYNC.ligado()) return;
+  try { await SYNC.limparErro(chave); errosCache = null; renderAdmin(); }
+  catch (e){ toast('Falhou: ' + e.message); }
+}
 function avaliacoesHTML(){
   if (avaliacoesCache === null && window.SYNC && SYNC.ligado()){
     SYNC.carregarAvaliacoes()
@@ -1119,10 +1154,13 @@ function onboardingHTML(){
   ];
   const feitos = passos.filter(p => p[1]).length;
   if (feitos === passos.length) return '';
+  const novo = localStorage.getItem(K('bemvindo')) !== '1';
   return `<div class="adm-bloco">
     <h3>Preparar a loja <span class="adm-contagem">${feitos}/${passos.length}</span></h3>
+    ${novo ? `<p class="dica" style="margin-bottom:8px">Bem-vindo ao PITAAKI ?? Configura a loja em poucos minutos: o progresso aparece aqui.</p>` : ''}
     <div class="mk-barra" style="margin-bottom:10px"><i style="width:${Math.round(feitos / passos.length * 100)}%"></i></div>
-    ${passos.map(([rot, ok, aba]) => `<div class="linha-top"><span>${ok ? '✓' : '○'} ${esc(rot)}</span>${ok ? '' : `<button class="mini-link" onclick="abrirAdminAba('${aba}')">abrir</button>`}</div>`).join('')}
+    ${passos.map(([rot, ok, aba]) => `<div class="linha-top"><span>${ok ? '?' : '?'} ${esc(rot)}</span>${ok ? '' : `<button class="mini-link" onclick="abrirAdminAba('${aba}')">abrir</button>`}</div>`).join('')}
+    ${novo ? `<button class="adm-add-foto" style="margin-top:10px" onclick="localStorage.setItem(K('bemvindo'),'1');renderAdmin()">Entendi</button>` : ''}
   </div>`;
 }
 function caixaHTML(){
@@ -1135,7 +1173,7 @@ function caixaHTML(){
     <h3>Caixa de hoje <span class="adm-contagem">${hoje.length}</span></h3>
     ${Object.keys(porMetodo).length ? Object.entries(porMetodo).map(([m, v]) => `<div class="linha-top"><span>${esc(m)}</span><b>${kz(v)}</b></div>`).join('') : '<p class="dica">Sem pagamentos confirmados hoje.</p>'}
     <div class="linha-top"><span><b>Total</b></span><b>${kz(total)}</b></div>
-    <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><button class="painel-acao" onclick="fecharCaixa()">Fechar caixa</button></div>
+    <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><button class="painel-acao" onclick="fecharCaixa()">Fechar caixa</button><button class="adm-add-foto" onclick="exportarPedidosCSV()">Exportar CSV</button></div>
     ${historico.length ? `<p class="dica" style="margin-top:10px">Últimos fechos:</p>${historico.slice(0, 4).map(c => `<div class="linha-top"><span>${new Date(c.d).toLocaleString('pt-AO',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})} · ${c.pedidos} pedido(s)</span><b>${kz(c.total)}</b></div>`).join('')}` : ''}
   </div>`;
 }
@@ -1151,17 +1189,43 @@ function fecharCaixa(){
   window.print();
   renderAdmin();
 }
-function statsHTML(){  const ds = d => new Date(d).toDateString();
-  const hojeD = ds(Date.now());
+/* Exporta todos os pedidos para CSV (Excel/Sheets). */
+function exportarPedidosCSV(){
+  if (!pedidos.length){ toast('Sem pedidos para exportar'); return; }
+  const celula = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const linhas = [['Numero','Data','Cliente','Telefone','Modo','Mesa','Pagamento','Pago','Total'].join(';')];
+  pedidos.slice().reverse().forEach(p => linhas.push([
+    p.num,
+    new Date(p.data).toISOString().slice(0, 16).replace('T', ' '),
+    p.nome, p.tel, p.modo, p.mesa || '', p.pagamento, p.pago ? 'sim' : 'nao',
+    String(p.total == null ? 0 : p.total).replace('.', ','),
+  ].map(celula).join(';')));
+  const csv = '\uFEFF' + linhas.join('\r\n'); // BOM para o Excel abrir acentos
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'pitaaki-pedidos-' + new Date().toISOString().slice(0, 10) + '.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function statsHTML(){
+  const ds = d => new Date(d).toDateString();
+  const agora = Date.now(), dia = 86400000;
+  const inicioHoje = new Date().setHours(0, 0, 0, 0);
+  const inicioMes = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
+  const janelas = { hoje: [inicioHoje, agora], semana: [agora - 7 * dia, agora], mes: [inicioMes, agora], tudo: [0, agora] };
+  const janela = janelas[periodoStats] || janelas.semana;
+  const noRange = (p, j) => (p.data || 0) >= j[0] && (p.data || 0) <= j[1];
   /* Só conta o que o restaurante já confirmou como pago. */
   const pagos = pedidos.filter(p => p.pago);
-  const hoje = pagos.filter(p => ds(p.data) === hojeD);
-  const faturacao = pagos.reduce((s, p) => s + p.total, 0);
-  const fatHoje = hoje.reduce((s, p) => s + p.total, 0);
-  const ticket = pagos.length ? Math.round(faturacao / pagos.length) : 0;
+  const pagosP = pagos.filter(p => noRange(p, janela));
+  const faturacao = pagosP.reduce((s, p) => s + p.total, 0);
+  const dur = Math.max(janela[1] - janela[0], 1);
+  const fatAnterior = pagos.filter(p => noRange(p, [janela[0] - dur, janela[0]])).reduce((s, p) => s + p.total, 0);
+  const variacao = fatAnterior ? Math.round((faturacao - fatAnterior) / fatAnterior * 100) : null;
+  const ticket = pagosP.length ? Math.round(faturacao / pagosP.length) : 0;
   const dias = [];
   for (let i = 6; i >= 0; i--){
-    const d = new Date(Date.now() - i * 86400000);
+    const d = new Date(Date.now() - i * dia);
     const v = pagos.filter(p => ds(p.data) === d.toDateString()).reduce((s, p) => s + p.total, 0);
     dias.push({ rot: d.toLocaleDateString('pt-AO', { weekday:'short' }).slice(0,3), v });
   }
@@ -1170,20 +1234,27 @@ function statsHTML(){  const ds = d => new Date(d).toDateString();
     const m = menu.find(x => x.id === i.id);
     return s + (m && typeof m.precoCompra === 'number' ? m.precoCompra * i.qtd : 0);
   }, 0);
-  const lucro = pagos.reduce((s, p) => s + p.total - custoDe(p), 0);
+  const lucro = pagosP.reduce((s, p) => s + p.total - custoDe(p), 0);
   const itens = {};
-  pagos.forEach(p => p.itens.forEach(i => { itens[i.nome] = (itens[i.nome] || 0) + i.qtd; }));
+  pagosP.forEach(p => p.itens.forEach(i => { itens[i.nome] = (itens[i.nome] || 0) + i.qtd; }));
   const top = Object.entries(itens).sort((a, b) => b[1] - a[1]).slice(0, 4);
+  const rotuloPeriodo = { hoje:'Hoje', semana:'7 dias', mes:'Este mês', tudo:'Desde sempre' }[periodoStats] || '7 dias';
+  const baixos = menu.filter(m => m.stock != null && m.stock <= 5);
   return `
     ${onboardingHTML()}
+    <div class="adm-filtros">${[['hoje','Hoje'],['semana','7 dias'],['mes','Este mês'],['tudo','Tudo']].map(([id, rot]) => `<button class="${periodoStats === id ? 'on' : ''}" onclick="periodoStats='${id}';renderAdmin()">${rot}</button>`).join('')}</div>
     <div class="adm-grelha">
-      <div class="stat"><b>${kz(faturacao)}</b><span>Faturação paga</span><small>Total confirmado</small></div>
-      <div class="stat"><b>${kz(fatHoje)}</b><span>Faturada hoje</span><small>${hoje.length} pedido(s)</small></div>
-      <div class="stat"><b>${pagos.length}/${pedidos.length}</b><span>Pedidos pagos</span><small>${pedidos.length - pagos.length} por confirmar</small></div>
-      <div class="stat"><b>${kz(lucro)}</b><span>Lucro estimado</span><small>Preço − custo dos itens</small></div>
+      <div class="stat"><b>${kz(faturacao)}</b><span>Faturação paga</span><small>${rotuloPeriodo}${variacao != null ? ' · ' + (variacao >= 0 ? '+' : '') + variacao + '% vs anterior' : ''}</small></div>
+      <div class="stat"><b>${pagosP.length}/${pedidos.length}</b><span>Pedidos pagos</span><small>${pedidos.length - pagos.length} por confirmar</small></div>
+      <div class="stat"><b>${kz(lucro)}</b><span>Lucro estimado</span><small>Preço - custo dos itens</small></div>
       <div class="stat"><b>${kz(ticket)}</b><span>Ticket médio pago</span><small>Por pedido</small></div>
     </div>
     <p class="dica" style="margin:0 18px 12px">Só entram nas contas os pedidos com pagamento confirmado pelo restaurante.</p>
+    ${baixos.length ? `<div class="adm-bloco">
+      <h3>Stock baixo <span class="adm-contagem">${baixos.length}</span></h3>
+      ${baixos.slice(0, 6).map(m => `<div class="linha-top"><span>${esc(m.nome)}</span><b>${m.stock === 0 ? 'esgotado' : m.stock + ' restantes'}</b></div>`).join('')}
+      <button class="adm-add-foto" style="margin-top:8px" onclick="abrirAdminAba('stock')">Gerir stock</button>
+    </div>` : ''}
     <div class="adm-bloco">
       <h3>Últimos 7 dias</h3>
       <div class="chart">${dias.map(d => `<div class="barra-col" title="${kz(d.v)}"><i style="height:${Math.max(6, d.v / max * 100)}%"></i><span>${d.rot}</span></div>`).join('')}</div>
@@ -1227,13 +1298,13 @@ function menuAdminHTML(){
               <label>Preço <input type="number" value="${esc(m.preco)}" onchange="editarItem(${jsAttr(m.id)},'preco',+this.value)"></label>
               <label>Promo <input type="number" value="${esc(m.precoPromo ?? '')}" placeholder="-" onchange="editarItem(${jsAttr(m.id)},'precoPromo',this.value === '' ? null : +this.value)"></label>
               <label class="adm-disp"><input type="checkbox" ${m.disponivel !== false ? 'checked' : ''} onchange="editarItem(${jsAttr(m.id)},'disponivel',this.checked)"> disponível</label>
-              <label>Stock <input type="number" min="0" value="${m.stock ?? ''}" placeholder="∞" onchange="editarItem(${jsAttr(m.id)},'stock', this.value === '' ? null : +this.value)"></label>
+              <label>Stock <input type="number" min="0" value="${m.stock ?? ''}" placeholder="8" onchange="editarItem(${jsAttr(m.id)},'stock', this.value === '' ? null : +this.value)"></label>
             </div>
             <div class="adm-fotos">
               ${(m.fotos || []).map((f, ix) => `<span class="adm-thumb"><img src="${esc(resolverFoto(f))}"><button onclick="removerFoto(${jsAttr(m.id)}, ${ix})">×</button></span>`).join('')}
               <label class="adm-add-foto">+ Upload<input type="file" accept="image/*" multiple hidden onchange="adicionarFotos(${jsAttr(m.id)}, this)"></label>
-              <button class="adm-add-foto" onclick="buscarFotos(${jsAttr(m.id)})">🔎 Buscar</button>
-              <button class="adm-add-foto" onclick="gerarFoto(${jsAttr(m.id)})">✨ Gerar</button>
+              <button class="adm-add-foto" onclick="buscarFotos(${jsAttr(m.id)})">?? Buscar</button>
+              <button class="adm-add-foto" onclick="gerarFoto(${jsAttr(m.id)})">? Gerar</button>
             </div>
             <div class="escolha-fotos" id="escolha-${esc(m.id)}"></div>
           </div>
@@ -1242,8 +1313,77 @@ function menuAdminHTML(){
     </div>`).join('')}`;
 }
 
+/* ---------- modo cozinha (KDS) ---------- */
+function kdsHTML(){
+  const emCurso = pedidos.map((p, ix) => ({ p, ix, e: estadoAtual(p) }))
+    .filter(x => x.e.atual < x.e.estados.length - 1)
+    .sort((a, b) => a.p.data - b.p.data);
+  return `<div class="kds-topo">
+    <b>Modo cozinha</b>
+    <span style="display:flex;gap:8px;align-items:center"><span class="pill-estado"><i></i>${emCurso.length} em preparo</span><button class="mini-link" onclick="modoCozinha=false;renderAdmin()">Sair</button></span>
+  </div>
+  <div class="kds-grelha">
+    ${emCurso.length ? emCurso.map(({ p, ix, e }) => `<div class="kds-card">
+      <div class="kds-cab"><span class="kds-num">${esc(p.num)}</span><span class="estado-pill andamento">${e.estados[e.atual].rotulo}</span></div>
+      <div class="kds-modo">${p.modo === 'mesa' ? 'Mesa ' + esc(p.mesa || '') : p.modo === 'recolha' ? 'Recolha' : 'Entrega'} · ${p.pago ? 'Pago' : 'A receber'}</div>
+      <ul>${p.itens.map(i => `<li><b>${i.qtd}×</b> ${esc(i.nome)}${i.detalhes ? `<small>${esc(i.detalhes)}</small>` : ''}</li>`).join('')}</ul>
+      <div class="kds-acoes">
+        ${p.pago ? '' : `<button class="painel-acao" onclick="confirmarPagamento(${jsAttr(p.num)})">Pago</button>`}
+        <button class="painel-acao" onclick="avancarPedido(${ix})">Pronto ?</button>
+      </div>
+    </div>`).join('') : `<div class="vazio-prof">Sem pedidos em preparo.</div>`}
+  </div>`;
+}
+
+/* ---------- impressão térmica ESC/POS (Web Serial) ---------- */
+const semAcentos = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x00-\x7F]/g, '');
+async function imprimirTermico(num){
+  const p = pedidos.find(x => x.num === num);
+  if (!p) return;
+  if (!('serial' in navigator)){ toast('Este navegador não suporta impressão direta. Usa o Talão e Imprimir.'); return; }
+  try {
+    if (!portaSerial) portaSerial = await navigator.serial.requestPort();
+    if (!portaSerial.writable){ await portaSerial.open({ baudRate: 9600 }); }
+    const lin = [
+      '\x1B@', '\x1Ba\x01',
+      semAcentos(CONFIG.nome || 'PITAAKI') + '\n',
+      'Pedido ' + p.num + '\n',
+      semAcentos(p.modo === 'mesa' ? 'Mesa ' + (p.mesa || '') : p.modo === 'recolha' ? 'Recolha na loja' : 'Entrega') + '\n',
+      '\x1Ba\x00',
+      new Date(p.data).toLocaleString('pt-AO') + '\n',
+      '-'.repeat(32) + '\n',
+      ...p.itens.map(i => (i.qtd + 'x ' + semAcentos(i.nome)).slice(0, 32) + '\n'),
+      '-'.repeat(32) + '\n',
+      'TOTAL'.padEnd(20) + kz(p.total) + '\n',
+      semAcentos(p.pagamento + (p.pago ? ' (pago)' : ' (pendente)')) + '\n',
+      semAcentos(p.nome || '') + '\n',
+      '\n\n\n', '\x1DVA\x00',
+    ];
+    const writer = portaSerial.writable.getWriter();
+    await writer.write(new TextEncoder().encode(lin.join('')));
+    writer.releaseLock();
+    toast('Talão enviado para a impressora');
+  } catch (e){ toast('Impressora: ' + (e.message || e)); }
+}
+function reporStock(id, n){  const m = menu.find(x => x.id === id);
+  if (!m) return;
+  m.stock = Math.max(0, (+m.stock || 0) + n);
+  guardarMenu(); renderAdmin(); renderMenu();
+  toast(m.nome + ': ' + m.stock + ' em stock');
+}
 function stockHTML(){
+  const baixos = menu.filter(m => m.stock != null && m.stock <= 5);
   return `
+  ${baixos.length ? `<div class="adm-bloco">
+    <h3>Repor stock <span class="adm-contagem">${baixos.length}</span></h3>
+    ${baixos.map(m => `<div class="linha-top">
+      <span>${esc(m.nome)} · <b>${m.stock === 0 ? 'esgotado' : m.stock + ' restantes'}</b></span>
+      <span style="display:flex;gap:6px">
+        <button class="adm-add-foto" onclick="reporStock(${jsAttr(m.id)}, 10)">+10</button>
+        <button class="adm-add-foto" onclick="reporStock(${jsAttr(m.id)}, 25)">+25</button>
+      </span>
+    </div>`).join('')}
+  </div>` : ''}
   <div class="adm-bloco">
     <h3>Lista de compras com IA</h3>
     <p class="dica">Foto da fatura/lista de compras, PDF ou texto: a IA identifica os produtos, quantidades e preços de compra e atualiza o stock.</p>
@@ -1261,13 +1401,13 @@ function stockHTML(){
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
             <b style="font-size:13px">${esc(m.nome)}</b>
             <span style="display:flex;gap:4px">
-              <button class="adm-add-foto" onclick="ajustarStock(${jsAttr(m.id)}, -1)">−</button>
+              <button class="adm-add-foto" onclick="ajustarStock(${jsAttr(m.id)}, -1)">-</button>
               <button class="adm-add-foto" onclick="ajustarStock(${jsAttr(m.id)}, 1)">+</button>
             </span>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
             <label class="rot-stock">Qtd
-              <input class="campo-stock" type="number" min="0" value="${m.stock ?? ''}" placeholder="∞" onchange="editarItem(${jsAttr(m.id)},'stock', this.value === '' ? null : +this.value)">
+              <input class="campo-stock" type="number" min="0" value="${m.stock ?? ''}" placeholder="8" onchange="editarItem(${jsAttr(m.id)},'stock', this.value === '' ? null : +this.value)">
             </label>
             <label class="rot-stock">Preço de compra
               <input class="campo-stock" type="number" min="0" value="${m.precoCompra ?? ''}" placeholder="-" onchange="editarItem(${jsAttr(m.id)},'precoCompra', this.value === '' ? null : +this.value)">
@@ -1383,11 +1523,28 @@ function adicionarFotos(id, input){
   const m = menu.find(x => x.id === id); if (!m) return;
   m.fotos = m.fotos || [];
   [...input.files].forEach(f => lerFoto(f, async data => {
-    let src = data;
-    if (window.SYNC && SYNC.ligado()) { try { src = (await SYNC.enviarFoto(data)) || data; } catch(e){} }
+    let src = await comprimirImagem(data);
+    if (window.SYNC && SYNC.ligado()) { try { src = (await SYNC.enviarFoto(src)) || src; } catch(e){} }
     m.fotos.push(src);
     guardarMenu(); renderAdmin(); renderMenu();
   }));
+}
+/* Reduz a foto antes de enviar (largura máx. 1100px, JPEG): rápido em 3G e leve no Blob. */
+function comprimirImagem(dataUrl, max = 1100, qualidade = .82){
+  return new Promise(res => {
+    const img = new Image();
+    img.onload = () => {
+      const esc = Math.min(1, max / Math.max(img.width, img.height));
+      if (esc === 1 && dataUrl.length < 400000) return res(dataUrl);
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * esc);
+      c.height = Math.round(img.height * esc);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      try { res(c.toDataURL('image/jpeg', qualidade)); } catch (e){ res(dataUrl); }
+    };
+    img.onerror = () => res(dataUrl);
+    img.src = dataUrl;
+  });
 }
 function removerFoto(id, ix){
   const m = menu.find(x => x.id === id); if (!m) return;
@@ -1409,7 +1566,7 @@ async function extrairTextoFicheiro(f){
   if (ehImagem){
     if (location.protocol === 'file:') throw new Error('A leitura de fotos funciona no site publicado');
     const base64 = String(await lerBase64(f)).split(',')[1];
-    const r = await fetch('/api/ler-menu', { method:'POST', headers:{ 'Content-Type':'application/json', ...apiAuth() }, body: JSON.stringify({ base64, mime: f.type || 'image/jpeg' }) });
+    const r = await fetch('/api/ia-menu?acao=ler-menu', { method:'POST', headers:{ 'Content-Type':'application/json', ...apiAuth() }, body: JSON.stringify({ base64, mime: f.type || 'image/jpeg' }) });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || r.status);
     return j.texto || '';
@@ -1417,7 +1574,7 @@ async function extrairTextoFicheiro(f){
   if (['pdf','docx','doc','pptx'].includes(ext)){
     if (location.protocol === 'file:') throw new Error('A extração de ' + ext.toUpperCase() + ' funciona no site publicado');
     const base64 = String(await lerBase64(f)).split(',')[1];
-    const r = await fetch('/api/importar', { method:'POST', headers:{ 'Content-Type':'application/json', ...apiAuth() }, body: JSON.stringify({ base64, tipo: ext === 'doc' ? 'docx' : ext }) });
+    const r = await fetch('/api/ia-menu?acao=importar', { method:'POST', headers:{ 'Content-Type':'application/json', ...apiAuth() }, body: JSON.stringify({ base64, tipo: ext === 'doc' ? 'docx' : ext }) });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || r.status);
     return j.texto || '';
@@ -1508,7 +1665,7 @@ function iaAdminHTML(){
   </div>`;
 }
 async function catalogarAPI(texto, tipo){
-  const r = await fetch('/api/catalogar', {
+  const r = await fetch('/api/ia-menu?acao=catalogar', {
     method:'POST', headers:{ 'Content-Type':'application/json', ...apiAuth() },
     body: JSON.stringify({ texto, tipo: tipo || 'menu', modelo: localStorage.getItem(K('groq_modelo')) || '' }),
   });
@@ -1812,6 +1969,7 @@ function configHTML(){
     <div style="display:flex;gap:4px;flex-wrap:wrap;margin:2px 0 8px">
       ${['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map((d, i) => `<label style="display:flex;align-items:center;gap:4px;font-size:11px;color:var(--suave);border:1px solid var(--linha);border-radius:99px;padding:4px 8px"><input type="checkbox" class="cfgDia" value="${i}" ${!TENANTE.horario || !TENANTE.horario.dias || TENANTE.horario.dias.includes(i) ? 'checked' : ''}> ${d}</label>`).join('')}
     </div>
+    <div class="campo"><label>Feriados / dias fechados (uma data por linha, AAAA-MM-DD)</label><textarea id="cfgFeriados" rows="2" placeholder="2026-12-25">${esc((TENANTE.feriados || []).join('\n'))}</textarea></div>
     <button class="botao-cheio" onclick="guardarConfig()"><span>Guardar dados</span></button>
   </div>
   <div class="adm-bloco">
@@ -1877,6 +2035,7 @@ function guardarConfig(){
     fecha: $('cfgFecha').value || '22:00',
     dias: [...document.querySelectorAll('.cfgDia')].filter(i => i.checked).map(i => +i.value),
   };
+  TENANTE.feriados = ($('cfgFeriados').value || '').split(/[\s,;]+/).map(x => x.trim()).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x)).slice(0, 60);
   TENANTE.endereco = ($('cfgEndereco').value || '').trim() || TENANTE.endereco;
   TENANTE.cidade = ($('cfgCidade').value || '').trim() || TENANTE.cidade;
   CONFIG.nome = TENANTE.nome;
@@ -1980,7 +2139,7 @@ function marketingHTML(){
         <span class="rot" style="color:#7BE0A4">Agente de WhatsApp</span>
         <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap">
           <div class="preco">${emDezembro() ? `<s style="opacity:.45;font-size:15px">${kz0(MARKETING.whatsapp)}</s> ` : ''}${kz0(precoWhatsapp())} <small>/ mês</small></div>
-          ${emDezembro() ? `<span style="font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:99px;background:rgba(224,82,82,.14);color:#F3B4B4">Promo de Dezembro −50%</span>` : ''}
+          ${emDezembro() ? `<span style="font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:99px;background:rgba(224,82,82,.14);color:#F3B4B4">Promo de Dezembro -50%</span>` : ''}
         </div>
         ${s.agenteAtivo ? `<p class="dica">Ativo até ${dataCurta(s.agenteFim)}</p>` : ''}
         <ul>
@@ -2088,6 +2247,7 @@ function lojasHTML(){
         </div>`;
       }).join('') : `<div class="vazio-prof">${window.SYNC && SYNC.ligado() ? 'Sem lojas ainda. Cria a primeira em baixo.' : 'Liga o servidor (Definições) para gerir lojas.'}</div>`}
     </div>
+    ${errosHTML()}
     <details class="adm-bloco">
       <summary><h3 style="margin:0">+ Criar nova loja</h3></summary>
       <div style="margin-top:12px">
@@ -2227,6 +2387,20 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') fecharTudo()
 /* ---------- arranque ---------- */
 function aplicarMarca(){
   document.title = TENANTE.marca + ' · ' + TENANTE.sub;
+  /* SEO e partilha (WhatsApp/redes): título, descrição e imagem por loja. */
+  const meta = (nome, cont) => {
+    const seletor = `meta[name="${nome}"], meta[property="${nome}"]`;
+    let el = document.querySelector(seletor);
+    if (!el){ el = document.createElement('meta'); el.setAttribute(nome.startsWith('og:') ? 'property' : 'name', nome); document.head.appendChild(el); }
+    el.setAttribute('content', cont);
+  };
+  meta('description', `${TENANTE.nome} · menu digital, encomendas e clube de fidelidade${TENANTE.cidade ? ' em ' + TENANTE.cidade : ''}.`);
+  meta('og:title', document.title);
+  meta('og:description', `Pede no ${TENANTE.nome}: menu, entrega ou recolha e clube de fidelidade.`);
+  meta('og:type', 'website');
+  meta('og:site_name', 'PITAAKI');
+  const capa = resolverFoto(TENANTE.capa);
+  if (capa) meta('og:image', /^https?:/.test(capa) ? capa : location.origin + capa);
   const set = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
   set('marcaNome', TENANTE.marca);
   set('marcaSub', TENANTE.sub);
@@ -2264,7 +2438,7 @@ function aplicarTema(){
 }
 function guardarTenant(){
   const c = {};
-  ['marca','sub','nome','whatsapp','endereco','cidade','logo','capa','cor','fidelidade','taxaEntrega','entregas','horario'].forEach(k => { if (TENANTE[k] !== undefined) c[k] = TENANTE[k]; });
+  ['marca','sub','nome','whatsapp','endereco','cidade','logo','capa','cor','fidelidade','taxaEntrega','entregas','horario','feriados'].forEach(k => { if (TENANTE[k] !== undefined) c[k] = TENANTE[k]; });
   localStorage.setItem(TENANTE.id + '_cfg', JSON.stringify(c));
   if (window.SYNC) SYNC.tenantGuardado(c);
 }
@@ -2363,6 +2537,23 @@ try {
   const ecraGuardado = sessionStorage.getItem(K('ecra'));
   if (ecraGuardado && ecraGuardado !== 'ecraMenu' && document.getElementById(ecraGuardado)) mudarEcra(ecraGuardado);
 } catch (e) {}
+
+/* ---------- monitorização de erros (máx. 3 por sessão) ---------- */
+let errosEnviados = 0;
+function reportarErro(mensagem, pilha){
+  if (errosEnviados >= 3 || location.protocol === 'file:') return;
+  errosEnviados++;
+  try {
+    fetch('/api/erros', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      keepalive: true,
+      body: JSON.stringify({ mensagem: String(mensagem || 'Erro'), pilha: String(pilha || ''), url: location.href, loja: TENANTE.id, agente: navigator.userAgent }),
+    }).catch(() => {});
+  } catch (e) {}
+}
+window.addEventListener('error', e => reportarErro(e.message, e.error && e.error.stack));
+window.addEventListener('unhandledrejection', e => reportarErro('Promessa rejeitada: ' + (e.reason && e.reason.message || e.reason), e.reason && e.reason.stack));
 function tempoReal(){
   const tl = document.getElementById('tempoPedido');
   if (tl && $('folhaConfirmacao').classList.contains('ativa')){
@@ -2377,3 +2568,4 @@ setInterval(tempoReal, 1000);
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
+
