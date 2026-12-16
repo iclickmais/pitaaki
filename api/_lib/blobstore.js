@@ -251,14 +251,41 @@ async function lerColecao(prefixo, limite = 60) {
   return docs;
 }
 
-async function guardarFicheiro(chave, buffer, contentType) {
-  validarChave(chave);
+/* Lê um ficheiro guardado (fotos), para servir por proxy quando o bucket é privado. */
+async function lerFicheiro(nome) {
+  const MIMES = { jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', webp:'image/webp' };
+  const mm = String(nome).match(/\.([a-z0-9]+)$/i);
+  const ext = mm ? mm[1].toLowerCase() : '';
+  if (emS3()) {
+    try {
+      const r = await s3cmd('GetObjectCommand', { Key: nome });
+      const partes = [];
+      for await (const c of r.Body) partes.push(c);
+      return { buffer: Buffer.concat(partes), contentType: r.ContentType || MIMES[ext] || 'application/octet-stream' };
+    } catch (e) {
+      if (e && (e.name === 'NoSuchKey' || (e.$metadata && e.$metadata.httpStatusCode === 404))) return null;
+      throw e;
+    }
+  }
+  const base = path.resolve(dirUploads());
+  const p = path.resolve(base, nome);
+  if (!p.startsWith(base + path.sep)) return null;
+  try {
+    return { buffer: await fsp.readFile(p), contentType: MIMES[ext] || 'application/octet-stream' };
+  } catch (e) {
+    if (e.code === 'ENOENT') return null;
+    throw e;
+  }
+}
+
+async function guardarFicheiro(chave, buffer, contentType) {  validarChave(chave);
   const ext = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' })[contentType] || 'bin';
   const nome = chave + '.' + ext;
   if (emS3()) {
     await s3cmd('PutObjectCommand', { Key: nome, Body: buffer, ContentType: contentType });
     const base = String(s3cfg().publicUrl || '').replace(/\/$/, '');
-    return base ? base + '/' + nome : null;
+    /* Sem URL público, as fotos são servidas pelo endpoint /api/upload (bucket privado). */
+    return base ? base + '/' + nome : '/api/upload?foto=' + encodeURIComponent(nome);
   }
   if (!emBlob()) {
     const base = path.resolve(dirUploads());
@@ -279,4 +306,4 @@ async function guardarFicheiro(chave, buffer, contentType) {
   return r.url;
 }
 
-module.exports = { lerJSON, escreverJSON, lerColecao, listar, apagar, guardarFicheiro, emBlob, fornecedor };
+module.exports = { lerJSON, escreverJSON, lerColecao, listar, apagar, guardarFicheiro, lerFicheiro, emBlob, fornecedor };

@@ -327,7 +327,7 @@
       if (!j.chavePublica) throw new Error('Push não configurado no servidor');
       let sub = await reg.pushManager.getSubscription();
       if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlParaBytes(j.chavePublica) });
-      await chamar('POST', '/push', { tenant: TEN, subscription: sub.toJSON() });
+      await chamar('POST', '/push', { tenant: TEN, subscription: sub.toJSON(), plataforma: !!(typeof sessao !== 'undefined' && sessao && sessao.plataforma) });
       toastar('Notificações ativas neste dispositivo');
     },
     async enviarFoto(dataUrl) {

@@ -2,6 +2,7 @@
 // POST /api/push { tenant, subscription }               (admin) subscrever
 // DELETE /api/push?tenant=&endpoint=                    (admin) cancelar
 const { lerCorpo, responder, metodoPermitido, tenantDe, exigirAdmin, exigirTenant } = require('./_lib/http');
+const { clienteDe } = require('./_lib/auth');
 const { guardarSub, apagarSub } = require('./_lib/push');
 
 module.exports = async (req, res) => {
@@ -27,6 +28,6 @@ module.exports = async (req, res) => {
   if (!s || typeof s.endpoint !== 'string' || !/^https:\/\//.test(s.endpoint) || !s.keys || !s.keys.p256dh || !s.keys.auth) {
     return responder(res, 400, { error: 'Subscrição inválida' });
   }
-  await guardarSub(tenant, s);
+  await guardarSub(tenant, s, !!(corpo.plataforma && clienteDe(req) && clienteDe(req).papel === 'master'));
   return responder(res, 200, { ok: true });
 };

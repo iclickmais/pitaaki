@@ -266,6 +266,8 @@ function abrirProduto(id){
     </div>
   `;
   atualizarTotal();
+  const fotoGrande = document.querySelector('#produtoFoto img');
+  if (fotoGrande) fotoGrande.onclick = () => abrirFoto(fotoGrande.src);
   abrirFolha('folhaProduto');
 }
 function toggleExtra(e, on){ opcoes.extras = on ? [...opcoes.extras, e] : opcoes.extras.filter(x => x !== e); atualizarTotal(); }
@@ -574,6 +576,10 @@ function enviarWhatsApp(num){
 /* ---------- pedidos ---------- */
 function renderPedidos(){
   $('contagemPedidos').textContent = pedidos.length ? pedidos.length + ' pedidos' : '';
+  if (window.__sincronizando && !pedidos.length){
+    $('listaPedidos').innerHTML = Array.from({ length: 3 }, () => '<div class="pedido-card skel"><div class="skel-linha"></div><div class="skel-linha curta"></div><div class="skel-linha"></div></div>').join('');
+    return;
+  }
   $('listaPedidos').innerHTML = pedidos.length ? pedidos.map(p => {
     const { atual, estados } = estadoAtual(p);
     const concluido = atual === estados.length - 1;
@@ -618,8 +624,12 @@ async function carregarAvaliacoesPublicas(){
     const bloco = document.getElementById('infoAvaliacoesBloco');
     if (!j.total || !bloco) return;
     bloco.hidden = false;
-  document.getElementById('infoAvaliacoesMedia').textContent = '★ ' + j.media + ' · ' + j.total + ' avaliação(ões)';
-  document.getElementById('infoAvaliacoesLista').innerHTML = (j.avaliacoes || []).map(a => `<li>${'★'.repeat(a.estrelas)} <b>${esc(a.texto || 'Sem comentário')}</b></li>`).join('');
+    /* Hero: mostra a avaliação real em vez do valor de demonstração. */
+    const hb = document.getElementById('heroAvaliacao'), hn = document.getElementById('heroAvaliacaoNota');
+    if (hb) hb.textContent = j.media + ' ★';
+    if (hn) hn.textContent = j.total + ' avaliação(ões)';
+    document.getElementById('infoAvaliacoesMedia').textContent = '★ ' + j.media + ' · ' + j.total + ' avaliação(ões)';
+    document.getElementById('infoAvaliacoesLista').innerHTML = (j.avaliacoes || []).map(a => `<li>${'★'.repeat(a.estrelas)} <b>${esc(a.texto || 'Sem comentário')}</b></li>`).join('');
   } catch (e) {}
 }
 
@@ -1058,7 +1068,11 @@ function renderAdmin(){
         <button class="mini-link" onclick="sair()">Sair</button>
       </div>
     </div>
-    ${tabsTopo.length ? `<nav class="adm-tabs">${tabsTopo.map(([id, rot]) => `<button class="${abaAdmin===id?'on':''}" onclick="abaAdmin='${id}';renderAdmin()">${rot}</button>`).join('')}</nav>` : ''}
+    ${tabsTopo.length ? `<nav class="adm-tabs">${tabsTopo.map(([id, rot], i) => {
+      const grupo = x => x === 'lojas' ? 0 : ['pedidos','menu','stock'].includes(x) ? 1 : ['marketing','equipa','clube'].includes(x) ? 2 : 3;
+      const sep = i > 0 && grupo(id) !== grupo(tabsTopo[i-1][0]) ? '<span class="adm-tab-sep" aria-hidden="true"></span>' : '';
+      return sep + `<button class="${abaAdmin===id?'on':''}" onclick="abaAdmin='${id}';renderAdmin()">${rot}</button>`;
+    }).join('')}</nav>` : ''}
     ${plataforma ? `<div class="adm-banner">
       <span>Estás no painel da <b>plataforma</b> · todas as lojas</span>
       <button class="mini-link" onclick="alternarModo()">Entrar na loja</button>
@@ -1072,6 +1086,12 @@ function renderAdmin(){
       <div id="atividadeLista">${atividade.length ? atividade.map(e => `<div class="linha-top"><span>${esc(e.txt)}</span><small style="color:var(--suave);white-space:nowrap">${new Date(e.d).toLocaleString('pt-AO',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</small></div>`).join('') : '<p class="dica">Sem atividade.</p>'}</div>
     </div>` : ''}
     <div id="admConteudo">${conteudoAdmin()}</div>`;
+  /* Modo cozinha: atualiza sozinho a cada 15 s (pedidos novos e estados). */
+  clearInterval(window.__kdsTimer);
+  if (modoCozinha) window.__kdsTimer = setInterval(() => {
+    if (!modoCozinha) return;
+    if (typeof SYNC !== 'undefined' && SYNC.ligado()) SYNC.puxarTudo(); else renderAdmin();
+  }, 15000);
 }
 
 function conteudoAdmin(){
@@ -1553,7 +1573,22 @@ function removerFoto(id, ix){
 }
 function trocarFotoProduto(src){
   const el = document.getElementById('produtoFoto');
-  if (el) el.innerHTML = `<img src="${src}" alt="">`;
+  if (el){
+    el.innerHTML = `<img src="${src}" alt="">`;
+    const img = el.querySelector('img');
+    if (img) img.onclick = () => abrirFoto(img.src);
+  }
+}
+/* Foto em grande (lightbox) ao tocar na imagem do produto. */
+function abrirFoto(src){
+  if (!src) return;
+  const d = document.createElement('div');
+  d.className = 'lightbox';
+  d.innerHTML = `<img src="${esc(src)}" alt=""><button aria-label="Fechar">✕</button>`;
+  const fechar = () => d.remove();
+  d.addEventListener('click', fechar);
+  document.addEventListener('keydown', function onKey(ev){ if (ev.key === 'Escape'){ fechar(); document.removeEventListener('keydown', onKey); } });
+  document.body.appendChild(d);
 }
 const lerBase64 = f => new Promise((ok, erro) => { const l = new FileReader(); l.onload = () => ok(l.result); l.onerror = erro; l.readAsDataURL(f); });
 const lerTextoFicheiro = f => new Promise((ok, erro) => { const l = new FileReader(); l.onload = () => ok(l.result); l.onerror = erro; l.readAsText(f); });
@@ -2554,6 +2589,20 @@ function reportarErro(mensagem, pilha){
 }
 window.addEventListener('error', e => reportarErro(e.message, e.error && e.error.stack));
 window.addEventListener('unhandledrejection', e => reportarErro('Promessa rejeitada: ' + (e.reason && e.reason.message || e.reason), e.reason && e.reason.stack));
+
+/* ---------- acessibilidade: foco preso na folha aberta ---------- */
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return;
+  const folha = document.querySelector('.folha.ativa');
+  if (!folha) return;
+  const focaveis = [...folha.querySelectorAll('button, input, textarea, select, a[href], [tabindex]:not([tabindex="-1"])')]
+    .filter(el => !el.disabled && el.offsetParent !== null);
+  if (!focaveis.length) return;
+  const primeiro = focaveis[0], ultimo = focaveis[focaveis.length - 1];
+  if (e.shiftKey && document.activeElement === primeiro){ e.preventDefault(); ultimo.focus(); }
+  else if (!e.shiftKey && document.activeElement === ultimo){ e.preventDefault(); primeiro.focus(); }
+  else if (!folha.contains(document.activeElement)){ e.preventDefault(); primeiro.focus(); }
+});
 function tempoReal(){
   const tl = document.getElementById('tempoPedido');
   if (tl && $('folhaConfirmacao').classList.contains('ativa')){

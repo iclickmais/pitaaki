@@ -1,7 +1,7 @@
+// GET  /api/upload?foto=tenants/<loja>/fotos/<hash>.jpg  -> serve a foto (bucket privado)
 // POST /api/upload { tenant, nome, mime, base64 } (admin) -> { url }
-// Guarda fotos do menu no Vercel Blob (ou uploads/ em local).
 const crypto = require('crypto');
-const { guardarFicheiro } = require('./_lib/blobstore');
+const { guardarFicheiro, lerFicheiro } = require('./_lib/blobstore');
 const { lerCorpo, responder, metodoPermitido, tenantDe, exigirAdmin, exigirTenant } = require('./_lib/http');
 
 const MIMES = {
@@ -11,7 +11,21 @@ const MIMES = {
 };
 
 module.exports = async (req, res) => {
-  if (!metodoPermitido(req, res, 'POST')) return;
+  if (!metodoPermitido(req, res, 'GET', 'POST')) return;
+
+  if (req.method === 'GET') {
+    const foto = String((req.query && req.query.foto) || '');
+    if (!/^tenants\/[a-z0-9][a-z0-9-]*\/fotos\/[a-f0-9]+\.(jpg|jpeg|png|webp|bin)$/i.test(foto)) {
+      return responder(res, 400, { error: 'Foto inválida' });
+    }
+    const f = await lerFicheiro(foto);
+    if (!f) return responder(res, 404, { error: 'Foto não encontrada' });
+    res.statusCode = 200;
+    res.setHeader('Content-Type', f.contentType);
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    return res.end(f.buffer);
+  }
+
   const corpo = await lerCorpo(req);
   const tenant = tenantDe(req, corpo);
   if (!tenant) return responder(res, 400, { error: 'Tenant inválido' });
