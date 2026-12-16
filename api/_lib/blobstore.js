@@ -1,10 +1,11 @@
 // Armazenamento de dados do PITAAKI, com fornecedor configurável:
 //
-// 1) Cloudflare R2 (recomendado, grátis até 10 GB)
-//    R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET
-//    (R2_PUBLIC_URL opcional, para servir as fotos do menu por URL público)
+// 1) Qualquer armazenamento compatível com S3 (Backblaze B2, Cloudflare R2, …)
+//    S3_ENDPOINT, S3_REGION, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY
+//    (S3_PUBLIC_URL opcional, para servir as fotos do menu por URL público)
+//    Alias antigo do R2: R2_ACCOUNT_ID/R2_ACCESS_KEY_ID/R2_SECRET_ACCESS_KEY/R2_BUCKET
 //    - documentos JSON cifrados com AES-256-GCM (APP_SECRET) antes de sair do servidor;
-//    - API compatível com S3 (@aws-sdk/client-s3).
+//    - API S3 (@aws-sdk/client-s3).
 //
 // 2) Vercel Blob (BLOB_READ_WRITE_TOKEN) - mantido para compatibilidade.
 //
@@ -16,9 +17,20 @@ const fsp = fs.promises;
 const path = require('path');
 const crypto = require('crypto');
 
-const emR2 = () => !!(process.env.R2_ACCOUNT_ID && process.env.R2_ACCESS_KEY_ID && process.env.R2_SECRET_ACCESS_KEY && process.env.R2_BUCKET);
-const emBlob = () => !emR2() && !!process.env.BLOB_READ_WRITE_TOKEN;
-const fornecedor = () => emR2() ? 'r2' : emBlob() ? 'vercel-blob' : 'local';
+function s3cfg() {
+  const e = process.env;
+  return {
+    endpoint: e.S3_ENDPOINT || (e.R2_ACCOUNT_ID ? 'https://' + e.R2_ACCOUNT_ID + '.r2.cloudflarestorage.com' : ''),
+    region: e.S3_REGION || (e.R2_ACCOUNT_ID ? 'auto' : 'us-east-005'),
+    bucket: e.S3_BUCKET || e.R2_BUCKET || '',
+    accessKeyId: e.S3_ACCESS_KEY_ID || e.R2_ACCESS_KEY_ID || '',
+    secretAccessKey: e.S3_SECRET_ACCESS_KEY || e.R2_SECRET_ACCESS_KEY || '',
+    publicUrl: e.S3_PUBLIC_URL || e.R2_PUBLIC_URL || '',
+  };
+}
+const emS3 = () => { const c = s3cfg(); return !!(c.endpoint && c.bucket && c.accessKeyId && c.secretAccessKey); };
+const emBlob = () => !emS3() && !!process.env.BLOB_READ_WRITE_TOKEN;
+const fornecedor = () => emS3() ? 's3' : emBlob() ? 'vercel-blob' : 'local';
 const dirLocal = () => process.env.DADOS_DIR || path.join(process.cwd(), '.dados');
 const dirUploads = () => process.env.UPLOADS_DIR || path.join(process.cwd(), 'uploads');
 const acessoBlob = () => process.env.BLOB_ACCESS || 'public';
@@ -51,26 +63,28 @@ function validarChave(chave) {
   if (typeof chave !== 'string' || !/^[a-z0-9][a-z0-9/_-]{0,180}$/i.test(chave)) throw new Error('Chave inválida');
 }
 
-/* ---------- Cloudflare R2 (S3) ---------- */
+/* ---------- Armazenamento S3 (Backblaze B2, Cloudflare R2, …) ---------- */
 let _s3 = null;
-function r2() {
+function s3() {
   if (_s3) return _s3;
+  const c = s3cfg();
   const { S3Client } = require('@aws-sdk/client-s3');
   _s3 = new S3Client({
-    region: 'auto',
-    endpoint: 'https://' + process.env.R2_ACCOUNT_ID + '.r2.cloudflarestorage.com',
-    credentials: { accessKeyId: process.env.R2_ACCESS_KEY_ID, secretAccessKey: process.env.R2_SECRET_ACCESS_KEY },
+    region: c.region,
+    endpoint: c.endpoint,
+    forcePathStyle: true,
+    credentials: { accessKeyId: c.accessKeyId, secretAccessKey: c.secretAccessKey },
   });
   return _s3;
 }
-async function r2cmd(nome, entrada) {
+async function s3cmd(nome, entrada) {
   const m = require('@aws-sdk/client-s3');
-  const r = await r2().send(new m[nome]({ Bucket: process.env.R2_BUCKET, ...entrada }));
+  const r = await s3().send(new m[nome]({ Bucket: s3cfg().bucket, ...entrada }));
   return r;
 }
-async function lerConteudoR2(nome) {
+async function lerConteudoS3(nome) {
   try {
-    const r = await r2cmd('GetObjectCommand', { Key: nome });
+    const r = await s3cmd('GetObjectCommand', { Key: nome });
     const partes = [];
     for await (const c of r.Body) partes.push(c);
     return Buffer.concat(partes).toString('utf8');
@@ -96,8 +110,8 @@ async function lerConteudoBlob(nome) {
 /* ---------- API comum ---------- */
 async function lerJSON(chave) {
   validarChave(chave);
-  if (emR2()) {
-    const texto = await lerConteudoR2(chave + '.enc');
+  if (emS3()) {
+    const texto = await lerConteudoS3(chave + '.enc');
     return texto == null ? null : JSON.parse(decifrar(texto));
   }
   if (!emBlob()) {
@@ -115,8 +129,8 @@ async function lerJSON(chave) {
 async function escreverJSON(chave, valor) {
   validarChave(chave);
   const texto = JSON.stringify(valor);
-  if (emR2()) {
-    await r2cmd('PutObjectCommand', { Key: chave + '.enc', Body: cifrar(texto), ContentType: 'application/octet-stream' });
+  if (emS3()) {
+    await s3cmd('PutObjectCommand', { Key: chave + '.enc', Body: cifrar(texto), ContentType: 'application/octet-stream' });
     return;
   }
   if (!emBlob()) {
@@ -138,11 +152,11 @@ async function escreverJSON(chave, valor) {
 async function listar(prefixo) {
   validarChave(prefixo.replace(/\/$/, '') + '/');
   const pre = prefixo.endsWith('/') ? prefixo : prefixo + '/';
-  if (emR2()) {
+  if (emS3()) {
     const nomes = [];
     let ContinuationToken;
     do {
-      const r = await r2cmd('ListObjectsV2Command', { Prefix: pre, ContinuationToken });
+      const r = await s3cmd('ListObjectsV2Command', { Prefix: pre, ContinuationToken });
       (r.Contents || []).forEach(o => nomes.push(o.Key.replace(/\.enc$/, '')));
       ContinuationToken = r.IsTruncated ? r.NextContinuationToken : undefined;
     } while (ContinuationToken);
@@ -179,9 +193,9 @@ async function listar(prefixo) {
 
 async function apagar(chave) {
   validarChave(chave);
-  if (emR2()) {
+  if (emS3()) {
     for (const k of [chave + '.enc', chave + '.jpg', chave + '.png', chave + '.webp', chave + '.bin']) {
-      await r2cmd('DeleteObjectCommand', { Key: k }).catch(() => {});
+      await s3cmd('DeleteObjectCommand', { Key: k }).catch(() => {});
     }
     return;
   }
@@ -197,7 +211,7 @@ async function apagar(chave) {
 async function lerColecao(prefixo, limite = 60) {
   const pre = prefixo.endsWith('/') ? prefixo : prefixo + '/';
   validarChave(pre);
-  if (!emBlob() && !emR2()) {
+  if (!emBlob() && !emS3()) {
     const nomes = await listar(pre);
     const docs = [];
     for (const n of nomes.slice(-500)) {
@@ -206,7 +220,7 @@ async function lerColecao(prefixo, limite = 60) {
     }
     return docs;
   }
-  if (emR2()) {
+  if (emS3()) {
     const nomes = await listar(pre);
     const docs = [];
     for (const n of nomes.slice(-limite)) {
@@ -241,9 +255,9 @@ async function guardarFicheiro(chave, buffer, contentType) {
   validarChave(chave);
   const ext = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' })[contentType] || 'bin';
   const nome = chave + '.' + ext;
-  if (emR2()) {
-    await r2cmd('PutObjectCommand', { Key: nome, Body: buffer, ContentType: contentType });
-    const base = String(process.env.R2_PUBLIC_URL || '').replace(/\/$/, '');
+  if (emS3()) {
+    await s3cmd('PutObjectCommand', { Key: nome, Body: buffer, ContentType: contentType });
+    const base = String(s3cfg().publicUrl || '').replace(/\/$/, '');
     return base ? base + '/' + nome : null;
   }
   if (!emBlob()) {

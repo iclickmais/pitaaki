@@ -57,11 +57,15 @@ npm test                 # testes da API + fumo do frontend (jsdom)
   pedido é confirmado pelo master em **Lojas** e ativa o agente por 30 dias.
 - **Multi-loja**: cada hamburgueria vive num caminho (`/kuzola`, `/sabor-do-norte`).
 
-## Onde ficam os dados (Cloudflare R2 · ou Vercel Blob)
+## Onde ficam os dados (Backblaze B2 · Cloudflare R2 · ou Vercel Blob)
 
-Fornecedor por variáveis de ambiente, sem mudar código:
+Fornecedor por variáveis de ambiente, sem mudar código (camada `api/_lib/blobstore.js`):
 
-- **Cloudflare R2** (recomendado, grátis até 10 GB): `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` e, para servir fotos, `R2_PUBLIC_URL`.
+- **Qualquer armazenamento compatível com S3** (recomendado: Backblaze B2, 10 GB grátis, sem cartão):
+  `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`
+  (opcional `S3_PUBLIC_URL` para servir as fotos do menu).
+  Exemplo B2: endpoint `https://s3.us-east-005.backblazeb2.com`, região `us-east-005`.
+  Alias antigo do R2: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`.
 - **Vercel Blob**: `BLOB_READ_WRITE_TOKEN`.
 - Sem nada: ficheiros locais em `.dados/` e `uploads/` (desenvolvimento e testes).
 
