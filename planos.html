@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14100C">
+<title>PITAAKI · Planos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--fundo:#14100C;--superficie:#1D1812;--cartao:#221C15;--linha:#33291F;--creme:#F6EFE4;--suave:#B9AC98;--ouro:#D4A63F;--ouro-2:#E8C77A;--verde:#7BA05B}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;background:var(--fundo);color:var(--creme);line-height:1.5;min-height:100vh}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(900px 420px at 85% -10%,rgba(212,166,63,.10),transparent 60%),radial-gradient(700px 380px at -10% 20%,rgba(196,85,45,.08),transparent 55%)}
+.wrap{position:relative;max-width:760px;margin:0 auto;padding:28px 20px 60px}
+.topo{display:flex;align-items:center;justify-content:space-between;margin-bottom:38px}
+.marca{display:flex;align-items:center;gap:10px}
+.selo{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;border:1px solid rgba(212,166,63,.5);color:var(--ouro-2);font-family:Fraunces,Georgia,serif;font-size:17px;background:rgba(212,166,63,.1)}
+.marca b{font-family:Fraunces,Georgia,serif;letter-spacing:.08em;font-size:18px}
+.topo a{color:var(--suave);font-size:12px;text-decoration:none;border:1px solid var(--linha);padding:7px 12px;border-radius:99px}
+h1{font-family:Fraunces,Georgia,serif;font-weight:500;font-size:clamp(30px,6vw,44px);line-height:1.1;letter-spacing:-.01em}
+h1 em{font-style:normal;color:var(--ouro-2)}
+.sub{color:var(--suave);font-size:14.5px;max-width:36em;margin:12px 0 30px}
+.rot{font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--ouro-2)}
+.planos{display:grid;gap:14px;grid-template-columns:1fr}
+@media(min-width:640px){.planos{grid-template-columns:1fr 1fr}}
+.plano{position:relative;background:var(--cartao);border:1px solid var(--linha);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:8px}
+.plano.destaque{border-color:rgba(212,166,63,.55);background:linear-gradient(160deg,rgba(212,166,63,.12),var(--cartao) 60%)}
+.plano .preco{font-family:Fraunces,Georgia,serif;font-size:28px;font-weight:500}
+.plano .preco small{font-family:Inter,sans-serif;font-size:12px;color:var(--suave);font-weight:400}
+.plano ul{list-style:none;font-size:13px;color:var(--suave);display:flex;flex-direction:column;gap:6px;margin:6px 0 12px}
+.plano li::before{content:'✓ ';color:var(--verde)}
+.plano a{margin-top:auto;text-align:center;text-decoration:none;background:var(--ouro);color:#14100C;font-weight:700;font-size:13px;padding:12px;border-radius:12px}
+.plano.destaque a{background:var(--creme)}
+.promo{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#F3B4B4;background:rgba(224,82,82,.14);padding:3px 8px;border-radius:99px;width:max-content}
+.bloco{background:var(--cartao);border:1px solid var(--linha);border-radius:18px;padding:18px;margin-top:16px}
+.bloco h3{font-family:Fraunces,Georgia,serif;font-weight:500;font-size:18px;margin-bottom:8px}
+.bloco p,.bloco li{color:var(--suave);font-size:13px}
+.iban{background:var(--fundo);border:1px dashed var(--linha);border-radius:12px;padding:12px;font-size:13px;line-height:1.8;margin-top:8px}
+.iban b{color:var(--creme)}
+.rodape{margin-top:34px;color:var(--suave);font-size:11px;display:flex;gap:14px;flex-wrap:wrap}
+.rodape a{color:var(--suave)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topo">
+    <div class="marca"><span class="selo">P</span><b>PITAAKI</b></div>
+    <a href="/">Abrir o app</a>
+  </header>
+
+  <h1>O teu restaurante, <em>online em minutos</em>.</h1>
+  <p class="sub">Menu digital, encomendas, painel de gestão, clube de fidelidade e agente de WhatsApp. Feito para hamburguerias e restaurantes angolanos, pago em Kwanzas.</p>
+
+  <section class="planos">
+    <div class="plano destaque">
+      <span class="rot">Plano trimestral</span>
+      <div class="preco">15 000 Kz <small>/ 90 dias</small></div>
+      <ul>
+        <li>4 dias de link patrocinado incluídos</li>
+        <li>~4 800 pessoas alcançadas</li>
+        <li>Flyer + marketing pago e orgânico</li>
+        <li>Destaque no app durante o período</li>
+      </ul>
+      <a href="https://wa.me/244921346544?text=Quero%20o%20plano%20trimestral%20do%20PITAAKI">Pedir este plano</a>
+    </div>
+    <div class="plano">
+      <span class="rot">Dia extra de patrocínio</span>
+      <div class="preco">2 000 Kz <small>/ dia</small></div>
+      <ul>
+        <li>+1 dia de patrocínio</li>
+        <li>~1 200 pessoas por dia</li>
+        <li>Com o plano ou avulso</li>
+      </ul>
+      <a href="https://wa.me/244921346544?text=Quero%20um%20dia%20extra%20de%20patroc%C3%ADnio%20PITAAKI">Comprar 1 dia</a>
+    </div>
+    <div class="plano" style="grid-column:1/-1;border-color:rgba(37,211,102,.4);background:linear-gradient(160deg,rgba(37,211,102,.10),var(--cartao) 62%)">
+      <span class="rot" style="color:#7BE0A4">Agente de WhatsApp</span>
+      <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap">
+        <div class="preco">25 000 Kz <small>/ mês</small></div>
+        <span class="promo">Promo de Dezembro −50%</span>
+      </div>
+      <ul>
+        <li>Atende e responde aos clientes 24 horas por dia</li>
+        <li>Envia o menu, preços e promoções</li>
+        <li>Recebe pedidos e regista-os no painel</li>
+        <li>Confirma pagamentos e atualiza o estado do pedido</li>
+      </ul>
+      <a href="https://wa.me/244921346544?text=Quero%20o%20agente%20de%20WhatsApp%20do%20PITAAKI" style="background:#25D366;color:#0B1F12">Pedir o agente</a>
+    </div>
+  </section>
+
+  <div class="bloco">
+    <h3>Como pagar</h3>
+    <p>Pede o plano por WhatsApp, faz o pagamento e envia o comprovativo. O teu plano é ativado quando confirmarmos o pagamento.</p>
+    <div class="iban">
+      Transferência: <b>0040 0000 4040 6279 1012 5</b><br>
+      Banco: <b>BAI</b> · Titular: <b>Fausto Silva</b><br>
+      Multicaixa Express / WhatsApp: <b>+244 921 346 544</b>
+    </div>
+  </div>
+
+  <div class="bloco">
+    <h3>Programa de parceiros</h3>
+    <p>Recomendas o PITAAKI a outro restaurante? Quando ele ativar um plano, ganhas <b>um mês de agente de WhatsApp grátis</b> (ou 30 dias de patrocínio). Fala connosco no WhatsApp para entrares.</p>
+  </div>
+
+  <footer class="rodape">
+    <span>© PITAAKI</span>
+    <a href="/termos.html">Termos de uso</a>
+    <a href="https://wa.me/244921346544">WhatsApp +244 921 346 544</a>
+  </footer>
+</div>
+</body>
+</html>

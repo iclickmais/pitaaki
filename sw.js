@@ -1,6 +1,6 @@
-const CACHE = 'kuzola-v8';
+const CACHE = 'pitaaki-v9';
 const ASSETS = [
-  './', './index.html', './manifest.webmanifest',
+  './', './index.html', './styles.css', './app.js', './manifest.webmanifest',
   './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png',
   './vendor/lottie.min.js', './burger-anim.js', './sync.js',
   './img/hero.jpg', './img/burger-classico.jpg', './img/burger-duplo.jpg',
@@ -24,7 +24,7 @@ self.addEventListener('fetch', e => {
   if (u.pathname.startsWith('/api/')) return;
   /* A interface vem sempre da rede (com fallback offline), para as
      atualizações aparecerem logo depois de um deploy. */
-  const fresco = e.request.mode === 'navigate' || /\/(index\.html|sync\.js)$/.test(u.pathname) || u.pathname === '/manifest.webmanifest';
+  const fresco = e.request.mode === 'navigate' || /\/(index\.html|styles\.css|app\.js|sync\.js)$/.test(u.pathname) || u.pathname === '/manifest.webmanifest';
   if (fresco) {
     e.respondWith(
       fetch(e.request).then(resp => {
@@ -46,16 +46,24 @@ self.addEventListener('fetch', e => {
   );
 });
 
-/* Notificações push (novos pedidos), mesmo com a app fechada. */
+/* Notificações push (novos pedidos), mesmo com a app fechada ou o ecrã bloqueado. */
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) {}
-  const titulo = d.titulo || 'PITAAKI';
+  const titulo = d.titulo || 'PITAAKI · novo pedido';
   e.waitUntil(self.registration.showNotification(titulo, {
     body: d.corpo || '',
     icon: './icon-192.png',
     badge: './icon-192.png',
     tag: 'pitaaki-pedido',
+    /* re-alerta mesmo que já exista uma notificação: som + vibração */
+    renotify: true,
+    vibrate: [300, 120, 300, 120, 600],
+    silent: false,
+    /* fica no ecrã até o utilizador a abrir ou dispensar */
+    requireInteraction: true,
+    timestamp: Date.now(),
+    actions: [{ action: 'abrir', title: 'Abrir painel' }],
     data: { url: d.url || './' },
   }));
 });

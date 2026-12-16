@@ -16,8 +16,7 @@ process.env.WHATSAPP_PROMO = '1';
 delete process.env.BLOB_READ_WRITE_TOKEN;
 
 const login = require('../api/login');
-const menuApi = require('../api/menu');
-const pedidosApi = require('../api/pedidos');
+const menuApi = require('../api/menu');const pedidosApi = require('../api/pedidos');
 const equipaApi = require('../api/equipa');
 const tenantApi = require('../api/tenant');
 const uploadApi = require('../api/upload');
@@ -25,6 +24,9 @@ const clubeApi = require('../api/clube');
 const imagemApi = require('../api/imagem');
 const catalogarApi = require('../api/catalogar');
 const pushApi = require('../api/push');
+const contaApi = require('../api/conta');
+const recuperarApi = require('../api/recuperar');
+const avaliacoesApi = require('../api/avaliacoes');
 const { enviarPush } = require('../api/_lib/push');
 
 function pedido(extra = {}) {
@@ -301,6 +303,24 @@ test('plataforma: criar loja, convidar dono e subscrição de marketing', async 
   assert.equal(r.statusCode, 403);
 });
 
+test('loja: taxa de entrega e se faz entregas', async () => {
+  let r = resposta();
+  await tenantApi(pedido({ method: 'PUT', headers: auth(), body: { tenant: 'loja-entrega', dados: { marca: 'E', taxaEntrega: 2500, entregas: false } } }), r);
+  assert.equal(r.statusCode, 200);
+
+  r = resposta();
+  await tenantApi({ method: 'GET', headers: {}, query: { tenant: 'loja-entrega' } }, r);
+  assert.equal(r.body.tenant.taxaEntrega, 2500);
+  assert.equal(r.body.tenant.entregas, false);
+
+  // Valores absurdos são aparados.
+  r = resposta();
+  await tenantApi(pedido({ method: 'PUT', headers: auth(), body: { tenant: 'loja-entrega', dados: { taxaEntrega: -50 } } }), r);
+  r = resposta();
+  await tenantApi({ method: 'GET', headers: {}, query: { tenant: 'loja-entrega' } }, r);
+  assert.equal(r.body.tenant.taxaEntrega, 0);
+});
+
 test('equipa: primeiro acesso obriga a mudar a senha', async () => {
   const ip = { 'x-forwarded-for': '198.51.100.7' };
   let r = resposta();
@@ -325,6 +345,43 @@ test('equipa: primeiro acesso obriga a mudar a senha', async () => {
   r = resposta();
   await login(pedido({ headers: ip, body: { tenant: 'loja-nova', email: 'gestor@loja.ao', senha: 'gestor123' } }), r);
   assert.equal(r.statusCode, 401);
+});
+
+test('cashback: 5% por defeito e a loja escolhe a percentagem', async () => {
+  // Sem configuração: 5% (10.000 Kz pagos -> 500 Kz).
+  let r = resposta();
+  await pedidosApi(pedido({ body: { tenant: 'loja-padrao', pedido: { num: 'KZ-DEF01', nome: 'X', tel: '923000333', itens: [{ id: 'x', nome: 'Prato', qtd: 1, total: 10000 }], total: 10000 } } }), r);
+  assert.equal(r.statusCode, 201);
+  r = resposta();
+  await pedidosApi(pedido({ method: 'PATCH', headers: auth(), body: { tenant: 'loja-padrao', num: 'KZ-DEF01', pago: true } }), r);
+  assert.equal(r.statusCode, 200);
+  r = resposta();
+  await clubeApi({ method: 'GET', headers: {}, query: { tenant: 'loja-padrao', tel: '923000333' } }, r);
+  assert.equal(r.body.clube.carteira, 500);
+
+  // A loja escolhe 7%.
+  r = resposta();
+  await tenantApi(pedido({ method: 'PUT', headers: auth(), body: { tenant: 'loja-custom', dados: { marca: 'CUSTOM', fidelidade: { modo: 'cashback', cashback: 7 } } } }), r);
+  assert.equal(r.statusCode, 200);
+  r = resposta();
+  await tenantApi({ method: 'GET', headers: {}, query: { tenant: 'loja-custom' } }, r);
+  assert.equal(r.body.tenant.fidelidade.cashback, 7);
+
+  r = resposta();
+  await pedidosApi(pedido({ body: { tenant: 'loja-custom', pedido: { num: 'KZ-CUS01', nome: 'Y', tel: '923000444', itens: [{ id: 'x', nome: 'Prato', qtd: 1, total: 10000 }], total: 10000 } } }), r);
+  assert.equal(r.statusCode, 201);
+  r = resposta();
+  await pedidosApi(pedido({ method: 'PATCH', headers: auth(), body: { tenant: 'loja-custom', num: 'KZ-CUS01', pago: true } }), r);
+  r = resposta();
+  await clubeApi({ method: 'GET', headers: {}, query: { tenant: 'loja-custom', tel: '923000444' } }, r);
+  assert.equal(r.body.clube.carteira, 700);
+
+  // Valores fora dos limites são aparados (60 -> 50).
+  r = resposta();
+  await tenantApi(pedido({ method: 'PUT', headers: auth(), body: { tenant: 'loja-custom', dados: { marca: 'CUSTOM', fidelidade: { cashback: 60 } } } }), r);
+  r = resposta();
+  await tenantApi({ method: 'GET', headers: {}, query: { tenant: 'loja-custom' } }, r);
+  assert.equal(r.body.tenant.fidelidade.cashback, 50);
 });
 
 test('cashback: percentagem configurável e carteira por loja', async () => {
@@ -421,10 +478,10 @@ test('clube: cashback só credita com pagamento confirmado', async () => {
   await pedidosApi(pedido({ method: 'PATCH', headers: auth(), body: { tenant: 'kuzola', num: 'KZ-CLUB01', pago: true } }), r);
   assert.equal(r.body.pedido.pago, true);
 
-  // 10% de 5.000 Kz = 500 Kz na carteira + 1 pedido no desafio.
+  // 5% por defeito de 5.000 Kz = 250 Kz na carteira + 1 pedido no desafio.
   r = resposta();
   await clubeApi({ method: 'GET', headers: {}, query: { tenant: 'kuzola', tel: '924000222' } }, r);
-  assert.equal(r.body.clube.carteira, 500);
+  assert.equal(r.body.clube.carteira, 250);
   assert.equal(r.body.clube.desafio.contagem, 1);
 });
 
@@ -450,6 +507,47 @@ test('rate limit: trava tentativas repetidas de login', async () => {
     if (ultimo === 429) break;
   }
   assert.equal(ultimo, 429);
+});
+
+test('avaliações: cliente avalia o pedido e o dono aprova', async () => {
+  const ip = { 'x-forwarded-for': '192.0.2.60' };
+  let r = resposta();
+  await pedidosApi(pedido({ body: { tenant: 'loja-aval', pedido: { num: 'KZ-AVAL01', nome: 'Ana', tel: '923777888', itens: [{ id: 'x', nome: 'Prato', qtd: 1, total: 5000 }], total: 5000 } } }), r);
+  assert.equal(r.statusCode, 201);
+
+  // Telefone que não é o do pedido: recusado.
+  r = resposta();
+  await avaliacoesApi(pedido({ headers: ip, body: { tenant: 'loja-aval', num: 'KZ-AVAL01', tel: '999999999', estrelas: 5 } }), r);
+  assert.equal(r.statusCode, 403);
+
+  r = resposta();
+  await avaliacoesApi(pedido({ headers: ip, body: { tenant: 'loja-aval', num: 'KZ-AVAL01', tel: '923777888', estrelas: 4, texto: 'Boa' } }), r);
+  assert.equal(r.statusCode, 201);
+
+  // Não se avalia duas vezes.
+  r = resposta();
+  await avaliacoesApi(pedido({ headers: ip, body: { tenant: 'loja-aval', num: 'KZ-AVAL01', tel: '923777888', estrelas: 5 } }), r);
+  assert.equal(r.statusCode, 409);
+
+  // Ainda não aprovada: não aparece ao público.
+  r = resposta();
+  await avaliacoesApi({ method: 'GET', headers: {}, query: { tenant: 'loja-aval', publico: '1' } }, r);
+  assert.equal(r.body.total, 0);
+
+  // Só o admin vê a lista completa e aprova.
+  r = resposta();
+  await avaliacoesApi({ method: 'GET', headers: {}, query: { tenant: 'loja-aval' } }, r);
+  assert.equal(r.statusCode, 401);
+
+  r = resposta();
+  await avaliacoesApi(pedido({ method: 'PATCH', headers: auth(), body: { tenant: 'loja-aval', num: 'KZ-AVAL01', acao: 'aprovar' } }), r);
+  assert.equal(r.statusCode, 200);
+
+  r = resposta();
+  await avaliacoesApi({ method: 'GET', headers: {}, query: { tenant: 'loja-aval', publico: '1' } }, r);
+  assert.equal(r.body.media, 4);
+  assert.equal(r.body.total, 1);
+  assert.equal(r.body.avaliacoes[0].texto, 'Boa');
 });
 
 test('push: chave pública e subscrição só com admin', async () => {
@@ -495,4 +593,97 @@ test('stock: desconta no pedido e repõe ao apagar', async () => {
   r = resposta();
   await menuApi({ method: 'GET', headers: {}, query: { tenant: 'kuzola' } }, r);
   assert.equal(r.body.menu[0].stock, 3);
+});
+
+test('donos da plataforma entram por telefone e por email', async () => {
+  const ip = { 'x-forwarded-for': '192.0.2.10' };
+  let r = resposta();
+  await login(pedido({ headers: ip, body: { email: '921346544', senha: 'Luba2026', tenant: 'kuzola' } }), r);
+  assert.equal(r.statusCode, 200);
+  assert.equal(r.body.papel, 'master');
+  assert.equal(r.body.plataforma, true);
+  assert.ok(r.body.token);
+
+  // O telefone entra com espaços/+244 e a senha errada não passa.
+  r = resposta();
+  await login(pedido({ headers: ip, body: { email: '+244 921 346 544', senha: 'errada', tenant: 'kuzola' } }), r);
+  assert.equal(r.statusCode, 401);
+
+  r = resposta();
+  await login(pedido({ headers: ip, body: { email: 'lubatechnology@gmail.com', senha: 'Luba2026', tenant: 'kuzola' } }), r);
+  assert.equal(r.statusCode, 200);
+  assert.equal(r.body.plataforma, true);
+});
+
+test('recuperação: código de uso único repõe a senha', async () => {
+  const ip = { 'x-forwarded-for': '192.0.2.20' };
+  let r = resposta();
+  await login(pedido({ headers: ip, body: { email: '921346544', senha: 'Luba2026' } }), r);
+  assert.equal(r.statusCode, 200);
+  const tk = r.body.token;
+
+  r = resposta();
+  await contaApi({ method: 'GET', headers: { authorization: 'Bearer ' + tk } }, r);
+  assert.equal(r.statusCode, 200);
+  assert.equal(r.body.conta.tipo, 'dono');
+  assert.ok(r.body.donos.length >= 2);
+
+  r = resposta();
+  await contaApi(pedido({ headers: { authorization: 'Bearer ' + tk }, body: { acao: 'gerar-recuperacao' } }), r);
+  assert.equal(r.statusCode, 200);
+  const codigo = r.body.codigo;
+  assert.match(codigo, /^REC-/);
+
+  // Código errado não passa.
+  r = resposta();
+  await recuperarApi(pedido({ headers: ip, body: { login: '921346544', codigo: 'REC-ERRADO', novaSenha: 'NovaSenha1' } }), r);
+  assert.equal(r.statusCode, 401);
+
+  r = resposta();
+  await recuperarApi(pedido({ headers: ip, body: { login: '921346544', codigo, novaSenha: 'NovaSenha1' } }), r);
+  assert.equal(r.statusCode, 200);
+  assert.equal(r.body.tipo, 'dono');
+
+  // O código é de uso único.
+  r = resposta();
+  await recuperarApi(pedido({ headers: ip, body: { login: '921346544', codigo, novaSenha: 'Outra123' } }), r);
+  assert.equal(r.statusCode, 401);
+
+  // A senha antiga já não entra; a nova sim.
+  r = resposta();
+  await login(pedido({ headers: ip, body: { email: '921346544', senha: 'Luba2026' } }), r);
+  assert.equal(r.statusCode, 401);
+  r = resposta();
+  await login(pedido({ headers: ip, body: { email: '921346544', senha: 'NovaSenha1' } }), r);
+  assert.equal(r.statusCode, 200);
+
+  // Membro da equipa também recupera (mesmo endpoint).
+  r = resposta();
+  await login(pedido({ headers: ip, body: { tenant: 'loja-nova', email: 'gestor@loja.ao', senha: 'nova1234' } }), r);
+  assert.equal(r.statusCode, 200);
+  const tkG = r.body.token;
+  r = resposta();
+  await contaApi(pedido({ headers: { authorization: 'Bearer ' + tkG }, body: { acao: 'gerar-recuperacao' } }), r);
+  const codG = r.body.codigo;
+  r = resposta();
+  await recuperarApi(pedido({ headers: ip, body: { tenant: 'loja-nova', login: 'gestor@loja.ao', codigo: codG, novaSenha: 'gestor999' } }), r);
+  assert.equal(r.statusCode, 200);
+  assert.equal(r.body.tipo, 'equipa');
+});
+
+test('um dono repõe a senha do outro dono', async () => {
+  const ip = { 'x-forwarded-for': '192.0.2.30' };
+  let r = resposta();
+  await login(pedido({ headers: ip, body: { email: '921346544', senha: 'NovaSenha1' } }), r);
+  assert.equal(r.statusCode, 200);
+  const tk = r.body.token;
+
+  r = resposta();
+  await contaApi(pedido({ headers: { authorization: 'Bearer ' + tk }, body: { acao: 'repor-senha', login: 'lubatechnology@gmail.com', novaSenha: 'Luba2026b' } }), r);
+  assert.equal(r.statusCode, 200);
+
+  r = resposta();
+  await login(pedido({ headers: ip, body: { email: 'lubatechnology@gmail.com', senha: 'Luba2026b' } }), r);
+  assert.equal(r.statusCode, 200);
+  assert.equal(r.body.plataforma, true);
 });

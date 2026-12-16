@@ -4,13 +4,14 @@
   "description": "PITAAKI · menu digital, encomendas e painel para hamburguerias angolanas",
   "scripts": {
     "dev": "node servidor-local.js",
-    "test": "node --test --test-force-exit tests/",
+    "test": "node --test --test-force-exit tests/api.test.js tests/frontend.test.js",
     "deploy": "vercel --prod"
   },
   "dependencies": {
     "@vercel/blob": "latest",
     "jszip": "^3.10.1",
     "mammoth": "^1.8.0",
+    "qrcode-generator": "^2.0.4",
     "unpdf": "^3.1.0",
     "web-push": "^4.0.0"
   },

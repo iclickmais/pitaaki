@@ -62,7 +62,10 @@
     mostrar(titulo, corpo) {
       if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
       try {
-        const n = new Notification(titulo, { body: corpo, icon: '/icon-192.png', tag: 'pitaaki-pedido' });
+        const n = new Notification(titulo, {
+          body: corpo, icon: '/icon-192.png', tag: 'pitaaki-pedido',
+          renotify: true, requireInteraction: true, vibrate: [300, 120, 300, 120, 600],
+        });
         n.onclick = () => { window.focus(); n.close(); };
       } catch (e) {}
     },
@@ -113,11 +116,22 @@
       const j = await chamar('POST', '/login', { email, senha, tenant: TEN });
       loja.set('api_token', j.token);
       await SYNC.puxarTudo();
-      return { email: String(email || '').toLowerCase(), nome: j.nome || email, papel: j.papel || 'admin', deveMudarSenha: !!j.deveMudarSenha };
+      return { email: String(email || '').toLowerCase(), nome: j.nome || email, papel: j.papel || 'admin', plataforma: !!j.plataforma, deveMudarSenha: !!j.deveMudarSenha };
     },
     async mudarSenha(senhaAtual, novaSenha) {
       return chamar('POST', '/equipa', { acao: 'mudar-senha', tenant: TEN, senhaAtual, novaSenha });
     },
+    /* Conta: donos da plataforma e a minha conta. */
+    async recuperarConta(login, codigo, novaSenha) {
+      return chamar('POST', '/recuperar', { tenant: TEN, login, codigo, novaSenha });
+    },
+    contaInfo() { return chamar('GET', '/conta'); },
+    contaMudarSenha(senhaAtual, novaSenha) { return chamar('POST', '/conta', { acao: 'mudar-senha', senhaAtual, novaSenha }); },
+    contaReporSenha(login, novaSenha) { return chamar('POST', '/conta', { acao: 'repor-senha', login, novaSenha }); },
+    contaGerarRecuperacao() { return chamar('POST', '/conta', { acao: 'gerar-recuperacao' }); },
+    /* Avaliações. */
+    carregarAvaliacoes() { return chamar('GET', '/avaliacoes?tenant=' + encodeURIComponent(TEN)); },
+    moderarAvaliacao(num, acao) { return chamar('PATCH', '/avaliacoes', { tenant: TEN, num, acao }); },
     async criarMasterConta(nome, email, senha) {
       const j = await chamar('POST', '/equipa', { acao: 'criar-master', tenant: TEN, nome, email, senha });
       loja.set('api_token', j.token);
@@ -330,6 +344,7 @@
         guardarSessao();
       }
       if (typeof renderAdmin === 'function') renderAdmin();
+      if (typeof ativarNotificacoesAuto === 'function') ativarNotificacoesAuto();
     }
     catch (e) { toastar('Não ligou: ' + e.message); }
   };

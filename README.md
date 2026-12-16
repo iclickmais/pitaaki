@@ -78,6 +78,23 @@ tenants/<loja>/fotos/<hash>.jpg      fotos do menu (público)
 > consultas, relatórios históricos ou múltiplas escritas concorrentes no mesmo
 > documento, podes trocar só a camada `api/_lib/blobstore.js`.
 
+## Contas de dono da plataforma
+
+Os donos da plataforma entram no painel com telefone ou email (ex.: `921346544`
+ou `lubatechnology@gmail.com`) e veem o separador **Lojas** e **A minha conta**.
+As contas são criadas automaticamente na primeira utilização e ficam em
+`plataforma/equipa` (cifradas com `APP_SECRET`). A senha inicial está em
+`api/_lib/plataforma.js` (`SENHA_INICIAL`) e **deve ser mudada no painel**
+(A minha conta → Mudar a minha senha).
+
+Recuperar a conta:
+
+- **Código de recuperação** (REC-…): gerado em *A minha conta*, usado no ecrã de
+  entrada em "Esqueci-me da senha". É de uso único.
+- **Repor senha**: um dono da plataforma repõe a senha do outro em *A minha conta*;
+  o dono da loja repõe a senha de um membro em *Equipa → repor senha*.
+- **Emergência**: a `ADMIN_PASSWORD` continua a entrar como acesso de administração.
+
 ## Deploy na Vercel
 
 1. `vercel` (ou importa a pasta no dashboard).

@@ -6,10 +6,16 @@ const path = require('path');
 const { JSDOM } = require('jsdom');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const css = fs.readFileSync(path.join(__dirname, '..', 'styles.css'), 'utf8');
+const js = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+/* O jsdom não carrega ficheiros externos em https://loja.test/: inlina-os. */
+const pagina = () => html
+  .replace('<link rel="stylesheet" href="styles.css">', `<style>${css}</style>`)
+  .replace('<script src="app.js"></script>', `<script>${js}</script>`);
 
-function montar() {
-  return new JSDOM(html, {
-    url: 'https://loja.test/',
+function montar(url = 'https://loja.test/') {
+  return new JSDOM(pagina(), {
+    url,
     runScripts: 'dangerously',
     pretendToBeVisual: true,
     beforeParse(w) {
@@ -59,8 +65,8 @@ test('frontend: master vê a plataforma e entra na loja quando quer', () => {
   const doc = w.document;
   w.localStorage.setItem('kuzola_sessao', JSON.stringify({ email: 'dono@loja.ao', nome: 'Dono', papel: 'master' }));
   w.eval("sessao = JSON.parse(localStorage.getItem(K('sessao'))); mudarEcra('ecraAdmin');");
-  // Por omissão, o dono da plataforma vê só Lojas.
-  assert.deepEqual([...doc.querySelectorAll('.adm-tabs button')].map(b => b.textContent), ['Lojas']);
+  // Por omissão, o dono da plataforma vê Lojas e a conta.
+  assert.deepEqual([...doc.querySelectorAll('.adm-tabs button')].map(b => b.textContent), ['Lojas', 'A minha conta']);
   assert.ok(doc.body.textContent.includes('Criar nova loja'));
 
   // Ao entrar na loja, vê o painel completo.
@@ -72,14 +78,14 @@ test('frontend: master vê a plataforma e entra na loja quando quer', () => {
   w.close();
 });
 
-test('frontend: dono vê Estatísticas, Menu, Clube e Stock no topo', () => {
+test('frontend: dono da loja vê o painel completo no topo', () => {
   const dom = montar();
   const w = dom.window;
   const doc = w.document;
   w.localStorage.setItem('kuzola_sessao', JSON.stringify({ email: 'dono@loja.ao', nome: 'Dono', papel: 'admin' }));
   w.eval("sessao = JSON.parse(localStorage.getItem(K('sessao'))); mudarEcra('ecraAdmin');");
   const tabs = [...doc.querySelectorAll('.adm-tabs button')].map(b => b.textContent);
-  assert.deepEqual(tabs, ['Estatísticas', 'Menu', 'Clube', 'Stock']);
+  assert.deepEqual(tabs, ['Estatísticas', 'Menu', 'Stock', 'Clube', 'A minha conta']);
   w.close();
 });
 
@@ -98,6 +104,13 @@ test('frontend: rodapé do cliente mantém Menu, Pedidos, Clube, Info', () => {
   const dom = montar();
   const botoes = [...dom.window.document.querySelectorAll('#navPrincipal button')].map(b => b.textContent.trim());
   assert.deepEqual(botoes, ['Menu', 'Pedidos', 'Clube', 'Info']);
+  dom.window.close();
+});
+
+test('frontend: loja nova arranca sem produtos', () => {
+  const dom = montar('https://loja.test/nova-loja');
+  const doc = dom.window.document;
+  assert.equal(doc.querySelectorAll('#grelha .prato').length, 0);
   dom.window.close();
 });
 

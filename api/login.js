@@ -4,6 +4,7 @@ const { senhaCorreta, senhaConfere, criarToken } = require('./_lib/auth');
 const { lerJSON, listar } = require('./_lib/blobstore');
 const { lerCorpo, responder, metodoPermitido, tenantDe } = require('./_lib/http');
 const { limitar } = require('./_lib/limite');
+const { entrarDono, tokenDono, publico: donoPublico } = require('./_lib/plataforma');
 
 module.exports = async (req, res) => {
   if (!metodoPermitido(req, res, 'POST')) return;
@@ -15,7 +16,23 @@ module.exports = async (req, res) => {
   const tenant = tenantDe(req, corpo);
   if (!tenant) return responder(res, 400, { error: 'Tenant inválido' });
 
-  const email = String(corpo.email || '').trim().toLowerCase();
+  const email = String(corpo.email || corpo.telefone || '').trim().toLowerCase();
+
+  // Donos da plataforma (telefone ou email) entram primeiro.
+  if (email) {
+    const dono = await entrarDono(email, corpo.senha);
+    if (dono) {
+      return responder(res, 200, {
+        token: tokenDono(dono, tenant),
+        nome: dono.nome,
+        papel: 'master',
+        plataforma: true,
+        deveMudarSenha: false,
+        dono: donoPublico(dono),
+      });
+    }
+  }
+
   if (email) {
     const m = await encontrarMembro(tenant, email);
     if (!m || !senhaConfere(corpo.senha, m.senhaSalt, m.senhaHash)) {

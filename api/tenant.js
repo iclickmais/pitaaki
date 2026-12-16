@@ -33,9 +33,21 @@ function limparTenant(d) {
     t.cor = { h: Math.round(+d.cor.h) % 360, s: Math.max(0, Math.min(1, +d.cor.s)) };
   }
   if (d.fidelidade && typeof d.fidelidade === 'object') {
-    const pct = [5, 10, 20, 25].includes(+d.fidelidade.cashback) ? +d.fidelidade.cashback : 10;
+    const n = Math.round(+d.fidelidade.cashback);
+    const pct = d.fidelidade.cashback === null || d.fidelidade.cashback === '' || !Number.isFinite(n) ? 5 : Math.max(0, Math.min(50, n));
     t.fidelidade = { cashback: pct, desafio: d.fidelidade.desafio !== false };
   }
+  if (d.horario && typeof d.horario === 'object') {
+    const hora = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || '')) ? String(v) : null;
+    const abre = hora(d.horario.abre), fecha = hora(d.horario.fecha);
+    const dias = Array.isArray(d.horario.dias) ? [...new Set(d.horario.dias.map(Number).filter(n => n >= 0 && n <= 6))] : [0, 1, 2, 3, 4, 5, 6];
+    if (abre && fecha) t.horario = { abre, fecha, dias };
+  }
+  if (d.taxaEntrega != null && d.taxaEntrega !== '') {
+    const tx = Math.round(+d.taxaEntrega);
+    if (Number.isFinite(tx)) t.taxaEntrega = Math.max(0, Math.min(100000, tx));
+  }
+  if (d.entregas !== undefined) t.entregas = d.entregas !== false;
   return t;
 }
 

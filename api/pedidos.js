@@ -27,7 +27,10 @@ async function atualizarClube(tenant, pedido, creditar) {
 
   const cfg = (await lerJSON(`tenants/${tenant}/tenant`)) || {};
   const fid = cfg.fidelidade || {};
-  const pct = [5, 10, 20, 25].includes(+fid.cashback) ? +fid.cashback : 10;
+  // A loja escolhe a percentagem (0–50%); sem configuração o padrão é 5%.
+  const nPct = Math.round(+fid.cashback);
+  const pct = fid.cashback === null || fid.cashback === undefined || fid.cashback === '' || !Number.isFinite(nPct)
+    ? 5 : Math.max(0, Math.min(50, nPct));
 
   if (creditar) {
     if (ix === -1) {
@@ -100,7 +103,8 @@ function limparPedido(p) {
   return {
     num,
     data: numero(p.data) || Date.now(),
-    modo: p.modo === 'recolha' ? 'recolha' : 'entrega',
+    modo: ['recolha','mesa'].includes(p.modo) ? p.modo : 'entrega',
+    mesa: texto(p.mesa, 8),
     pagamento: texto(p.pagamento, 40),
     destino: p.destino === 'whatsapp' ? 'whatsapp' : 'app',
     nome: texto(p.nome, 80),
@@ -137,7 +141,7 @@ module.exports = async (req, res) => {
     try { await ajustarStock(tenant, pedido, false); } catch (e) {}
     try {
       const { enviarPush } = require('./_lib/push');
-      await enviarPush(tenant, { titulo: 'Novo pedido · ' + pedido.num, corpo: (pedido.nome || 'Cliente') + ' · ' + pedido.total + ' Kz', url: '/' });
+      await enviarPush(tenant, { titulo: 'Novo pedido · ' + pedido.num, corpo: (pedido.nome || 'Cliente') + ' · ' + pedido.total + ' Kz', url: '/' + tenant });
     } catch (e) { /* o pedido não depende do push */ }
     return responder(res, 201, { pedido });
   }
