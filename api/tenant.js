@@ -51,6 +51,10 @@ function limparTenant(d) {
     if (Number.isFinite(tx)) t.taxaEntrega = Math.max(0, Math.min(100000, tx));
   }
   if (d.entregas !== undefined) t.entregas = d.entregas !== false;
+  if (d.tipo === 'loja' || d.tipo === 'restaurante') t.tipo = d.tipo;
+  if (d.zonas && Array.isArray(d.zonas)) {
+    t.zonas = d.zonas.slice(0, 20).map(z => ({ nome: texto(z && z.nome, 40).trim(), valor: Math.max(0, Math.round(+(z && z.valor) || 0)) })).filter(z => z.nome);
+  }
   return t;
 }
 

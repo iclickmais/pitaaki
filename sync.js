@@ -163,6 +163,7 @@
         if (t.tenant) {
           loja.set('cfg', JSON.stringify(t.tenant));
           if (typeof TENANTE !== 'undefined') Object.assign(TENANTE, t.tenant);
+          if (typeof aplicarTipo === 'function') aplicarTipo();
           if (typeof aplicarMarca === 'function') aplicarMarca();
         }
       } catch (e) {}

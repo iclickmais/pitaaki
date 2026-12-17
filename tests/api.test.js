@@ -318,6 +318,15 @@ test('loja: taxa de entrega e se faz entregas', async () => {
   r = resposta();
   await tenantApi({ method: 'GET', headers: {}, query: { tenant: 'loja-entrega' } }, r);
   assert.equal(r.body.tenant.taxaEntrega, 0);
+
+  // Tipo de negócio e zonas de envio.
+  r = resposta();
+  await tenantApi(pedido({ method: 'PUT', headers: auth(), body: { tenant: 'loja-entrega', dados: { tipo: 'loja', zonas: [{ nome: 'Talatona', valor: 1500 }, { nome: '', valor: 9 }] } } }), r);
+  assert.equal(r.statusCode, 200);
+  r = resposta();
+  await tenantApi({ method: 'GET', headers: {}, query: { tenant: 'loja-entrega' } }, r);
+  assert.equal(r.body.tenant.tipo, 'loja');
+  assert.deepEqual(r.body.tenant.zonas, [{ nome: 'Talatona', valor: 1500 }]);
 });
 
 test('equipa: primeiro acesso obriga a mudar a senha', async () => {

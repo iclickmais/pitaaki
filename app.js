@@ -5,26 +5,34 @@
 /* ---------- Multi-tenant: cada hamburgueria vive num caminho (/nome-da-empresa) ---------- */
 const TENANTES = {
   'kuzola': {
-    id:'kuzola', marca:'KUZOLA', sub:'Burger House', nome:'KUZOLA Burger House',
+    id:'kuzola', tipo:'restaurante', marca:'KUZOLA', sub:'Burger House', nome:'KUZOLA Burger House',
     whatsapp:'244921346544', endereco:'Via S8, Talatona', cidade:'Luanda · Angola',
   },
   'sabor-do-norte': {
-    id:'sabor-do-norte', marca:'SABOR DO NORTE', sub:'Cozinha & Grill', nome:'Sabor do Norte',
+    id:'sabor-do-norte', tipo:'restaurante', marca:'SABOR DO NORTE', sub:'Cozinha & Grill', nome:'Sabor do Norte',
     whatsapp:'244923000111', endereco:'Rua 1, Morro Bento', cidade:'Luanda · Angola',
+  },
+  'compraki': {
+    id:'compraki', tipo:'loja', marca:'COMPRAKI', sub:'Loja de diversos', nome:'Compraki',
+    whatsapp:'244921346544', endereco:'Talatona, Luanda', cidade:'Luanda · Angola',
   },
 };
 const TENANTE = (() => {
+  const host = (location.hostname || '').toLowerCase();
   if (location.protocol === 'file:') return { ...TENANTES['kuzola'] };
   const seg = location.pathname.split('/').filter(Boolean)[0];
-  if (!seg) return { ...TENANTES['kuzola'] };
+  /* O domínio das lojas abre a face de loja; o resto abre restaurante. */
+  if (!seg) return { ...(TENANTES[/compraki/.test(host) ? 'compraki' : 'kuzola']) };
   /* Qualquer caminho é uma loja: /nome-da-loja. A configuração vem do servidor. */
   return TENANTES[seg] || {
-    id: seg, marca: seg.replace(/-/g, ' ').toUpperCase(), sub: 'Restaurante',
+    id: seg, tipo:'restaurante', marca: seg.replace(/-/g, ' ').toUpperCase(), sub: 'Restaurante',
     nome: seg, whatsapp: '', endereco: '', cidade: 'Angola',
   };
 })();
 const K = k => TENANTE.id + '_' + k;
 try { Object.assign(TENANTE, JSON.parse(localStorage.getItem(TENANTE.id + '_cfg') || '{}')); } catch(e){}
+/* Duas faces da mesma plataforma: restaurante (PITAAKI) e loja (Compraki). */
+const ehLoja = () => TENANTE.tipo === 'loja';
 
 const CONFIG = {
   nome: TENANTE.nome,
@@ -58,6 +66,21 @@ const MENU = [
   { id:'mousse-maracuja', cat:'Sobremesas', nome:'Mousse de Maracujá', desc:'Maracujá fresco com chantilly.', preco:1300 },
 ];
 const PONTOS = ['Mal passado','Médio','Bem passado'];
+/* Catálogo de demonstração da face de loja (Compraki). */
+const MENU_LOJA = [
+  { id:'loja-panelas', cat:'Casa', nome:'Jogo de panelas', desc:'3 peças antiaderentes, para todos os fogões.', preco:18500, tag:'Mais vendido' },
+  { id:'loja-lampada', cat:'Casa', nome:'Lâmpada LED', desc:'9W, luz quente, poupança de energia.', preco:1500 },
+  { id:'loja-toalha', cat:'Casa', nome:'Toalha de banho', desc:'Algodão macio, 70×140 cm.', preco:4500 },
+  { id:'loja-carregador', cat:'Tecnologia', nome:'Carregador USB-C', desc:'Rápido, 20W, cabo incluído.', preco:6500, tag:'Novo' },
+  { id:'loja-auscultadores', cat:'Tecnologia', nome:'Auscultadores Bluetooth', desc:'Sem fios, 8h de bateria.', preco:12000 },
+  { id:'loja-powerbank', cat:'Tecnologia', nome:'Power bank', desc:'10.000 mAh, duas saídas.', preco:9000 },
+  { id:'loja-tshirt', cat:'Moda', nome:'T-shirt básica', desc:'Algodão 100%, corte normal.', preco:5500, variacoes:[{ nome:'Tamanho', opcoes:['P','M','G','GG'] }, { nome:'Cor', opcoes:['Preto','Branco','Bege'] }] },
+  { id:'loja-bone', cat:'Moda', nome:'Boné', desc:'Ajustável, com proteção solar.', preco:3500 },
+  { id:'loja-creme', cat:'Beleza', nome:'Creme hidratante', desc:'200 ml, com karité.', preco:3800 },
+  { id:'loja-sabonete', cat:'Beleza', nome:'Sabonete artesanal', desc:'Feito à mão, aroma de coco.', preco:1200 },
+  { id:'loja-agua', cat:'Bebidas', nome:'Água mineral', desc:'500 ml, sem gás.', preco:400 },
+  { id:'loja-sumo', cat:'Bebidas', nome:'Sumo natural', desc:'Fruta fresca, 250 ml.', preco:900 },
+];
 const REMOVER = ['Cebola','Tomate','Alface','Pickles'];
 /* Fotografia: quando houver imagens, preencher aqui, ex.:
    FOTOS = { hero:'img/hero.jpg', 'kuzola-classico':'img/burger-classico.jpg' } */
@@ -139,7 +162,7 @@ let pedidos = JSON.parse(localStorage.getItem(K('orders')) || '[]');
 let promoAplicada = localStorage.getItem(K('promo')) === CONFIG.promo;
 let categoriaAtiva = 'Tudo';
 let produtoAtual = null;
-let opcoes = { ponto:'Médio', extras:[], remover:[], qtd:1, nota:'' };
+let opcoes = { ponto:'Médio', extras:[], remover:[], variacoes:{}, qtd:1, nota:'' };
 let modoEntrega = 'entrega';
 let pagamento = 'Dinheiro';
 let usarCashback = localStorage.getItem(K('cashback_pref')) === 'usar';
@@ -159,6 +182,8 @@ let mesaAtual = (new URLSearchParams(location.search).get('mesa') || '').trim().
 if (mesaAtual) modoEntrega = 'mesa';
 /* Moradas favoritas do cliente (guardadas neste dispositivo). */
 let moradasFav = JSON.parse(localStorage.getItem(K('moradas')) || '[]');
+/* Favoritos da loja (coração). */
+let favoritos = JSON.parse(localStorage.getItem(K('favoritos')) || '[]');
 /* Identidade do cliente: depois do primeiro pedido, nome e número ficam guardados. */
 let identidade = JSON.parse(localStorage.getItem(K('identidade')) || 'null') || { nome:'', tel:'' };
 
@@ -182,13 +207,17 @@ function toast(msg){
   clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('ativo'), 1900);
 }
 
-let menu = JSON.parse(localStorage.getItem(K('menu')) || 'null') || (TENANTES[TENANTE.id] ? MENU : []);
+let menu = JSON.parse(localStorage.getItem(K('menu')) || 'null') || (TENANTES[TENANTE.id] ? (ehLoja() ? MENU_LOJA : MENU) : []);
 const guardarMenu = () => { localStorage.setItem(K('menu'), JSON.stringify(menu)); if (window.SYNC) SYNC.menuGuardado(menu); };
 const precoEfetivo = m => (m.precoPromo ?? m.preco);
 
 /* ---------- arte SVG ---------- */
 function arte(cat, cor, cor2){
   const c1 = cor || '#D4A63F', c2 = cor2 || '#8A5A2B';
+  if (cat === 'Casa') return `<svg viewBox="0 0 120 120" fill="none"><path d="M24 56 60 26l36 30v38a4 4 0 0 1-4 4H28a4 4 0 0 1-4-4z" fill="${c1}" opacity=".28"/><path d="M30 58 60 34l30 24v36H30z" fill="${c1}"/><rect x="52" y="74" width="16" height="20" rx="2" fill="${c2}"/><rect x="38" y="62" width="12" height="10" rx="2" fill="rgba(255,255,255,.35)"/></svg>`;
+  if (cat === 'Tecnologia') return `<svg viewBox="0 0 120 120" fill="none"><rect x="36" y="18" width="48" height="84" rx="10" fill="${c1}" opacity=".3"/><rect x="41" y="24" width="38" height="72" rx="7" fill="${c1}"/><rect x="46" y="32" width="28" height="46" rx="3" fill="${c2}" opacity=".6"/><circle cx="60" cy="88" r="3.5" fill="${c2}"/></svg>`;
+  if (cat === 'Moda') return `<svg viewBox="0 0 120 120" fill="none"><path d="M44 26 30 36l-8 22 16 8v28h44V66l16-8-8-22-14-10-6 6h-16z" fill="${c1}" opacity=".3"/><path d="M44 30 34 38l-6 18 12 6v26h40V62l12-6-6-18-10-8-6 7H50z" fill="${c1}"/><path d="M50 23h20" stroke="${c2}" stroke-width="4" stroke-linecap="round"/></svg>`;
+  if (cat === 'Beleza') return `<svg viewBox="0 0 120 120" fill="none"><rect x="46" y="38" width="28" height="56" rx="8" fill="${c1}" opacity=".3"/><rect x="50" y="44" width="20" height="46" rx="6" fill="${c1}"/><rect x="54" y="20" width="12" height="18" rx="4" fill="${c2}"/><path d="M54 24h12" stroke="rgba(255,255,255,.4)" stroke-width="2"/><ellipse cx="60" cy="100" rx="18" ry="4" fill="${c2}" opacity=".4"/></svg>`;
   if (cat === 'Bebidas') return `<svg viewBox="0 0 120 120" fill="none"><path d="M38 30h44l-6 58H44z" fill="${c1}" opacity=".25"/><path d="M38 30h44l-4 40H42z" fill="${c1}"/><rect x="58" y="12" width="5" height="30" rx="2.5" fill="${c2}"/><rect x="42" y="36" width="36" height="6" rx="3" fill="rgba(255,255,255,.25)"/><ellipse cx="60" cy="92" rx="22" ry="5" fill="${c2}" opacity=".5"/></svg>`;
   if (cat === 'Sobremesas') return `<svg viewBox="0 0 120 120" fill="none"><path d="M34 46h52l-8 46H42z" fill="${c1}" opacity=".25"/><path d="M38 52h44l-5 34H43z" fill="${c1}"/><circle cx="60" cy="42" r="14" fill="${c2}"/><circle cx="54" cy="36" r="4" fill="rgba(255,255,255,.35)"/><ellipse cx="60" cy="99" rx="24" ry="5" fill="${c2}" opacity=".5"/></svg>`;
   if (cat === 'Acompanhamentos') return `<svg viewBox="0 0 120 120" fill="none"><path d="M34 44h52l-6 52H40z" fill="${c1}"/><path d="M40 54h40l-4 34H44z" fill="${c2}" opacity=".55"/><g fill="${c1}"><rect x="44" y="18" width="7" height="34" rx="3" transform="rotate(-8 44 18)"/><rect x="56" y="12" width="7" height="40" rx="3"/><rect x="68" y="16" width="7" height="36" rx="3" transform="rotate(7 68 16)"/></g></svg>`;
@@ -206,14 +235,14 @@ function arte(cat, cor, cor2){
 
 /* ---------- menu ---------- */
 function renderCategorias(){
-  const cats = ['Tudo', ...new Set(menu.map(m => m.cat).filter(Boolean))];
+  const cats = ['Tudo', ...(ehLoja() ? ['Favoritos'] : []), ...new Set(menu.map(m => m.cat).filter(Boolean))];
   $('categorias').innerHTML = cats.map(c =>
     `<button class="chip ${c===categoriaAtiva?'ativo':''}" onclick="categoriaAtiva=${jsAttr(c)};renderCategorias();renderMenu()">${esc(c)}</button>`).join('');
 }
 function renderMenu(){
   const q = ($('busca').value || '').toLowerCase().trim();
-  const lista = menu.filter(m => m.disponivel !== false && (categoriaAtiva==='Tudo'||m.cat===categoriaAtiva) && (!q || (m.nome+' '+m.desc).toLowerCase().includes(q)));
-  $('contagemMenu').textContent = lista.length + ' pratos';
+  const lista = menu.filter(m => m.disponivel !== false && (categoriaAtiva==='Tudo' || (categoriaAtiva==='Favoritos' ? favoritos.includes(m.id) : m.cat===categoriaAtiva)) && (!q || (m.nome+' '+m.desc).toLowerCase().includes(q)));
+  $('contagemMenu').textContent = lista.length + (ehLoja() ? ' produtos' : ' pratos');
   /* Enquanto a loja sincroniza e ainda não há menu, mostra esqueletos em vez de vazio. */
   if (window.__sincronizando && !menu.length){
     $('grelha').innerHTML = Array.from({ length: 6 }, () => '<div class="prato skel"><div class="arte skel-arte"></div><div class="skel-linha"></div><div class="skel-linha curta"></div></div>').join('');
@@ -240,7 +269,7 @@ function abrirProduto(id){
   produtoAtual = menu.find(m => m.id === id);
   if (!produtoAtual) return;
   if (produtoAtual.stock === 0){ toast('Esgotado por agora'); return; }
-  opcoes = { ponto:'Médio', extras:[], remover:[], qtd:1, nota:'' };
+  opcoes = { ponto:'Médio', extras:[], remover:[], variacoes:{}, qtd:1, nota:'' };
   $('produtoNome').textContent = produtoAtual.nome;
   const extras = produtoAtual.extras || [];
   const galeria = [...(produtoAtual.fotos || []), ...(FOTOS[produtoAtual.id] ? [FOTOS[produtoAtual.id]] : [])];
@@ -249,7 +278,14 @@ function abrirProduto(id){
     ${galeria.length > 1 ? `<div class="thumbs">${galeria.map(f => `<img src="${esc(resolverFoto(f))}" onclick="trocarFotoProduto(this.src)" alt="">`).join('')}</div>` : ''}
     <p class="prod-desc">${esc(produtoAtual.desc)}</p>
     <div style="font-size:18px;font-weight:700;color:var(--ouro-2)">${kz(produtoAtual.preco)}</div>
-    ${produtoAtual.cat==='Burgers' ? `
+    ${ehLoja() ? `<button type="button" class="mini-link btn-fav" style="margin:6px 0 2px" onclick="alternarFavorito(${jsAttr(produtoAtual.id)}, this)">${ehFavorito(produtoAtual.id) ? '♥ Remover dos favoritos' : '♡ Guardar nos favoritos'}</button>` : ''}
+    ${(produtoAtual.variacoes || []).length ? `<div class="opcao-grupo"><h4>Escolhe o modelo</h4>
+      ${produtoAtual.variacoes.map(v => `<div style="margin-bottom:8px">
+        <div class="dica" style="margin-bottom:4px">${esc(v.nome)}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">${(v.opcoes || []).map(o => `<button type="button" class="chip" data-grupo="${esc(v.nome)}" data-valor="${esc(o)}" onclick="escolherVariacao(this)">${esc(o)}</button>`).join('')}</div>
+      </div>`).join('')}
+    </div>` : ''}
+    ${!ehLoja() && produtoAtual.cat==='Burgers' ? `
     <div class="opcao-grupo"><h4>Ponto da carne <em>obrigatório</em></h4>
       ${PONTOS.map(p=>`<label class="opcao"><input type="radio" name="ponto" value="${esc(p)}" ${p==='Médio'?'checked':''} onchange="opcoes.ponto=${jsAttr(p)};atualizarTotal()"><span>${esc(p)}</span></label>`).join('')}
     </div>` : ''}
@@ -257,11 +293,11 @@ function abrirProduto(id){
     <div class="opcao-grupo"><h4>Extras <em>opcional</em></h4>
       ${extras.map(e=>`<label class="opcao esc"><input type="checkbox" value="${esc(e)}" onchange="toggleExtra(${jsAttr(e)},this.checked)"><span>${esc(e)}</span><span class="pr">+500 Kz</span></label>`).join('')}
     </div>` : ''}
-    ${produtoAtual.cat==='Burgers' ? `
+    ${!ehLoja() && produtoAtual.cat==='Burgers' ? `
     <div class="opcao-grupo"><h4>Remover <em>toca no que não queres</em></h4>
       <div class="remover-chips">${REMOVER.map(r=>`<button type="button" onclick="toggleRemover('${r}',this)">${r}</button>`).join('')}</div>
     </div>` : ''}
-    <div class="opcao-grupo"><h4>Nota para a cozinha</h4>
+    <div class="opcao-grupo"><h4>${ehLoja() ? 'Nota para a loja' : 'Nota para a cozinha'}</h4>
       <input style="width:100%;background:var(--cartao);border:1px solid var(--linha);border-radius:12px;padding:11px 13px;font-size:13px;outline:0" placeholder="Ex.: sem picante, bem tostado…" oninput="opcoes.nota=this.value">
     </div>
   `;
@@ -272,6 +308,19 @@ function abrirProduto(id){
 }
 function toggleExtra(e, on){ opcoes.extras = on ? [...opcoes.extras, e] : opcoes.extras.filter(x => x !== e); atualizarTotal(); }
 function toggleRemover(r, el){ el.classList.toggle('on'); opcoes.remover = el.classList.contains('on') ? [...opcoes.remover, r] : opcoes.remover.filter(x => x !== r); }
+function escolherVariacao(el){
+  const grupo = el.dataset.grupo, valor = el.dataset.valor;
+  [...el.parentElement.querySelectorAll('.chip')].forEach(b => b.classList.remove('ativo'));
+  el.classList.add('ativo');
+  opcoes.variacoes[grupo] = valor;
+}
+const ehFavorito = id => favoritos.includes(id);
+function alternarFavorito(id, btn){
+  favoritos = ehFavorito(id) ? favoritos.filter(x => x !== id) : [...favoritos, id];
+  localStorage.setItem(K('favoritos'), JSON.stringify(favoritos));
+  if (btn) btn.textContent = ehFavorito(id) ? '♥ Remover dos favoritos' : '♡ Guardar nos favoritos';
+  renderCategorias(); renderMenu();
+}
 function precoProduto(){
   let p = produtoAtual.preco + opcoes.extras.length * 500;
   return p * opcoes.qtd;
@@ -279,8 +328,9 @@ function precoProduto(){
 function atualizarTotal(){ $('produtoTotal').textContent = kz(precoProduto()); }
 
 $('produtoAdicionar').addEventListener('click', () => {
-  const chave = JSON.stringify({ id:produtoAtual.id, ponto:opcoes.ponto, extras:opcoes.extras, remover:opcoes.remover, nota:opcoes.nota });
-  const detalhes = [opcoes.ponto, ...opcoes.extras, ...(opcoes.remover.length?['sem '+opcoes.remover.join(', ')]:[])].filter(Boolean).join(' · ');
+  const varsel = Object.entries(opcoes.variacoes || {}).map(([g, v]) => g + ': ' + v);
+  const chave = JSON.stringify({ id:produtoAtual.id, ponto:opcoes.ponto, extras:opcoes.extras, remover:opcoes.remover, nota:opcoes.nota, variacoes:opcoes.variacoes });
+  const detalhes = [...(ehLoja() ? [] : [opcoes.ponto]), ...varsel, ...opcoes.extras, ...(opcoes.remover.length?['sem '+opcoes.remover.join(', ')]:[])].filter(Boolean).join(' · ');
   const existente = carrinho.find(i => i.chave === chave);
   if (existente) existente.qtd += opcoes.qtd;
   else carrinho.push({ chave, id:produtoAtual.id, nome:produtoAtual.nome, cat:produtoAtual.cat, base:precoEfetivo(produtoAtual), extras:opcoes.extras.length*500, qtd:opcoes.qtd, detalhes, nota:opcoes.nota });
@@ -295,7 +345,10 @@ const taxaEntregaLoja = () => {
   return Number.isFinite(n) ? Math.max(0, n) : CONFIG.taxaEntrega;
 };
 const fazEntregas = () => TENANTE.entregas !== false;
-function taxaEntrega(){ if(modoEntrega!=='entrega' || !fazEntregas()) return 0; const s = subtotal(); return s >= CONFIG.entregaGratisAcima ? 0 : taxaEntregaLoja(); }
+const rotEnvio = () => ehLoja() ? 'Envio' : 'Entrega';
+let zonaAtual = '';
+const zonasLoja = () => Array.isArray(TENANTE.zonas) ? TENANTE.zonas : [];
+function taxaEntrega(){ if(modoEntrega!=='entrega' || !fazEntregas()) return 0; const s = subtotal(); if (s >= CONFIG.entregaGratisAcima) return 0; const z = zonasLoja().find(x => x.nome === zonaAtual); return z ? z.valor : taxaEntregaLoja(); }
 const cashbackDisponivel = () => Math.max(0, Math.round(clube.carteira || 0));
 const cashbackUsado = () => usarCashback ? Math.max(0, Math.min(cashbackDisponivel(), subtotal() - desconto() + taxaEntrega())) : 0;
 function alternarCashback(on, onde){
@@ -338,7 +391,7 @@ function renderCarrinho(){
     <div class="totais">
       <div class="linha"><span>Subtotal</span><span>${kz(subtotal())}</span></div>
       ${desconto()?`<div class="linha"><span>Desconto (${CONFIG.promo})</span><span>- ${kz(desconto())}</span></div>`:''}
-      <div class="linha"><span>${modoEntrega==='recolha'?'Recolha na loja':'Entrega'}</span><span>${taxaEntrega()?kz(taxaEntrega()):'Grátis'}</span></div>
+      <div class="linha"><span>${modoEntrega==='recolha'?'Recolha na loja':rotEnvio()}</span><span>${taxaEntrega()?kz(taxaEntrega()):'Grátis'}</span></div>
       <div class="linha"><span>Carteira cashback</span><span>${kz(cashbackDisponivel())}</span></div>
       ${cashbackDisponivel() ? `<div class="linha"><span>Usar cashback</span><span style="display:flex;gap:6px">
         <button class="chip ${usarCashback ? 'ativo' : ''}" style="padding:4px 10px;font-size:11px" onclick="alternarCashback(true,'carrinho')">Usar</button>
@@ -385,9 +438,9 @@ function renderCheckout(){
   $('checkoutCorpo').innerHTML = `
     <div class="opcao-grupo" style="margin-top:6px"><h4>Como queres receber</h4>
       <div class="escolha">
-        ${fazEntregas() ? `<button class="${modoEntrega==='entrega'?'on':''}" onclick="modoEntrega='entrega';renderCheckout()"><b>Entrega</b>${taxaEntrega()?kz(taxaEntregaLoja()):'Grátis'} · 25–35 min</button>` : ''}
+        ${fazEntregas() ? `<button class="${modoEntrega==='entrega'?'on':''}" onclick="modoEntrega='entrega';renderCheckout()"><b>${rotEnvio()}</b>${taxaEntrega()?kz(taxaEntregaLoja()):'Grátis'} · ${ehLoja() ? '24–48h' : '25–35 min'}</button>` : ''}
         <button class="${modoEntrega==='recolha'?'on':''}" onclick="modoEntrega='recolha';renderCheckout()"><b>Recolha na loja</b>Grátis · 15–20 min</button>
-        ${TENANTE.mesa === false ? '' : `<button class="${modoEntrega==='mesa'?'on':''}" onclick="modoEntrega='mesa';renderCheckout()"><b>Comer na mesa</b>Grátis · serviço à mesa</button>`}
+        ${ehLoja() || TENANTE.mesa === false ? '' : `<button class="${modoEntrega==='mesa'?'on':''}" onclick="modoEntrega='mesa';renderCheckout()"><b>Comer na mesa</b>Grátis · serviço à mesa</button>`}
       </div>
       ${modoEntrega==='mesa' ? `<div class="campo" id="campoMesa" style="margin-top:8px"><label>Mesa</label><input id="cxMesa" value="${esc(mesaAtual)}" oninput="mesaAtual=this.value" placeholder="Ex.: 4" inputmode="numeric"><div class="dica">Leste o QR da mesa? O número já vem preenchido.</div></div>` : ''}
       ${!lojaAbertaAgora() ? `<div class="iban" style="margin-top:8px;border-color:rgba(224,82,82,.35)">A loja está <b>fechada</b> agora · o pedido fica registado e é tratado quando abrir.</div>` : ''}
@@ -399,6 +452,11 @@ function renderCheckout(){
       ${moradasFav.length ? `<div class="moradas-fav">${moradasFav.map(m => `<button type="button" onclick="formCheckout.morada=${jsAttr(m)};renderCheckout()">${esc(m.length > 34 ? m.slice(0, 34) + '…' : m)}</button>`).join('')}</div>` : ''}
       <textarea id="cxMorada" rows="2" oninput="formCheckout.morada=this.value" placeholder="Rua, casa, referência, bairro…">${esc(formCheckout.morada)}</textarea>
       <label style="display:flex;gap:6px;align-items:center;font-size:11px;color:var(--suave);margin-top:5px"><input type="checkbox" id="cxGuardarMorada"> Guardar esta morada</label></div>`:''}
+    ${modoEntrega==='entrega' && zonasLoja().length ? `<div class="campo"><label>Zona de entrega</label>
+      <select onchange="zonaAtual=this.value;renderCheckout()">
+        <option value="">Escolhe a zona</option>
+        ${zonasLoja().map(z => `<option value="${esc(z.nome)}" ${zonaAtual === z.nome ? 'selected' : ''}>${esc(z.nome)} · ${kz(z.valor)}</option>`).join('')}
+      </select></div>` : ''}
     <div class="campo"><label>Pagamento</label>
       <div class="pagamentos">
         ${pagamentos.map(p=>`<label class="opcao"><input type="radio" name="pag" ${p.id===pagamento?'checked':''} onchange="pagamento='${p.id}';renderCheckout()"><span class="txt-pag"><b>${p.nome}</b><small>${p.desc}</small></span></label>`).join('')}
@@ -412,7 +470,7 @@ function renderCheckout(){
     <div class="totais">
       <div class="linha"><span>Subtotal</span><span>${kz(subtotal())}</span></div>
       ${desconto()?`<div class="linha"><span>Desconto</span><span>- ${kz(desconto())}</span></div>`:''}
-      <div class="linha"><span>${modoEntrega==='mesa' ? 'Mesa ' + esc(mesaAtual) : modoEntrega==='recolha'?'Recolha':'Entrega'}</span><span>${taxaEntrega()?kz(taxaEntrega()):'Grátis'}</span></div>
+      <div class="linha"><span>${modoEntrega==='mesa' ? 'Mesa ' + esc(mesaAtual) : modoEntrega==='recolha'?'Recolha':rotEnvio()}</span><span>${taxaEntrega()?kz(taxaEntrega()):'Grátis'}</span></div>
       <div class="linha"><span>Carteira cashback</span><span>${kz(cashbackDisponivel())}</span></div>
       ${cashbackDisponivel() ? `<div class="linha"><span>Usar cashback</span><span style="display:flex;gap:6px">
         <button class="chip ${usarCashback ? 'ativo' : ''}" style="padding:4px 10px;font-size:11px" onclick="alternarCashback(true,'checkout')">Usar</button>
@@ -511,7 +569,7 @@ function mostrarConfirmacao(p){
         ${p.itens.map(i=>`<div class="linha"><span>${i.qtd}× ${esc(i.nome)}</span><b>${kz(i.total)}</b></div>`).join('')}
         <div class="linha"><span>Subtotal</span><b>${kz(p.subtotal)}</b></div>
         ${p.desconto?`<div class="linha"><span>Desconto</span><b>- ${kz(p.desconto)}</b></div>`:''}
-        <div class="linha"><span>${p.modo==='mesa' ? 'Mesa ' + esc(p.mesa || '') : p.modo==='recolha'?'Recolha':'Entrega'}</span><b>${p.entrega?kz(p.entrega):'Grátis'}</b></div>
+        <div class="linha"><span>${p.modo==='mesa' ? 'Mesa ' + esc(p.mesa || '') : p.modo==='recolha'?'Recolha':rotEnvio()}</span><b>${p.entrega?kz(p.entrega):'Grátis'}</b></div>
         <div class="linha" style="font-size:14px;color:var(--creme)"><span>Total</span><b>${kz(p.total)}</b></div>
         ${p.cashbackUsado ? `<div class="linha"><span>Cashback usado</span><b>- ${kz(p.cashbackUsado)}</b></div>` : ''}
         <div class="linha"><span>Cashback</span><b>${p.pago ? 'creditado' : '+' + kz(Math.floor(p.total * fidCfg().cashback / 100)) + ' após confirmação'}</b></div>
@@ -716,7 +774,7 @@ function lojaHTML(){
       <div class="stat"><b>${pendentes}</b><span>Por confirmar</span><small>A receber pagamento</small></div>
       <div class="stat"><b>${kz(clube.carteira || 0)}</b><span>Carteira do Clube</span><small>Membro atual</small></div>
     </div>
-  <div class="adm-filtros">${filtros.map(([id, rot]) => `<button class="${filtroPedidos === id ? 'on' : ''}" onclick="filtroPedidos='${id}';renderAdmin()">${rot}${contagem[id] ? ' · ' + contagem[id] : ''}</button>`).join('')}<button onclick="modoCozinha=true;renderAdmin()">Modo cozinha</button></div>
+  <div class="adm-filtros">${filtros.map(([id, rot]) => `<button class="${filtroPedidos === id ? 'on' : ''}" onclick="filtroPedidos='${id}';renderAdmin()">${rot}${contagem[id] ? ' · ' + contagem[id] : ''}</button>`).join('')}${ehLoja() ? '' : '<button onclick="modoCozinha=true;renderAdmin()">Modo cozinha</button>'}</div>
     ${filtrados.length ? filtrados.map(({ p, ix, atual, total }) => {
       const { estados } = estadoAtual(p);
       const concluido = atual === total;
@@ -1038,11 +1096,12 @@ function renderAdmin(){
   }
   const plataforma = sessao.papel === 'master' && modoPlataforma;
   const papelEfetivo = sessao.papel === 'master' && verComoDono && !plataforma ? 'admin' : sessao.papel;
-  const tabs = plataforma
+  const tabs = (plataforma
     ? [['lojas', 'Lojas'], ['conta', 'A minha conta']]
     : papelEfetivo === 'master'
       ? TABS_ADMIN
-      : (TABS_POR_PAPEL[papelEfetivo] || ['pedidos']).map(id => TABS_ADMIN.find(([t]) => t === id)).filter(Boolean);
+      : (TABS_POR_PAPEL[papelEfetivo] || ['pedidos']).map(id => TABS_ADMIN.find(([t]) => t === id)).filter(Boolean))
+    .map(([id, rot]) => [id, ehLoja() && id === 'menu' ? 'Produtos' : rot]);
   if (!tabs.some(([id]) => id === abaAdmin)) abaAdmin = tabs[0][0];
   /* O rodapé já dá acesso a estas abas: não repetir no topo. */
   const TABS_NO_RODAPE = ['pedidos', 'marketing', 'equipa', 'config'];
@@ -2005,6 +2064,11 @@ function configHTML(){
       ${['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map((d, i) => `<label style="display:flex;align-items:center;gap:4px;font-size:11px;color:var(--suave);border:1px solid var(--linha);border-radius:99px;padding:4px 8px"><input type="checkbox" class="cfgDia" value="${i}" ${!TENANTE.horario || !TENANTE.horario.dias || TENANTE.horario.dias.includes(i) ? 'checked' : ''}> ${d}</label>`).join('')}
     </div>
     <div class="campo"><label>Feriados / dias fechados (uma data por linha, AAAA-MM-DD)</label><textarea id="cfgFeriados" rows="2" placeholder="2026-12-25">${esc((TENANTE.feriados || []).join('\n'))}</textarea></div>
+    <div class="campo"><label>Tipo de negócio</label><select id="cfgTipo">
+      <option value="restaurante" ${ehLoja() ? '' : 'selected'}>Restaurante · PITAAKI</option>
+      <option value="loja" ${ehLoja() ? 'selected' : ''}>Loja de diversos · Compraki</option>
+    </select></div>
+    <div class="campo"><label>Zonas de entrega (uma por linha: Zona: valor)</label><textarea id="cfgZonas" rows="3" placeholder="Talatona: 1500">${esc(zonasLoja().map(z => z.nome + ': ' + z.valor).join('\n'))}</textarea></div>
     <button class="botao-cheio" onclick="guardarConfig()"><span>Guardar dados</span></button>
   </div>
   <div class="adm-bloco">
@@ -2024,7 +2088,7 @@ function configHTML(){
       <button class="painel-acao" onclick="abrirAdminAba('stock')">Stock</button>
     </div>
   </div>` : ''}
-  <div class="adm-bloco">
+  ${ehLoja() ? '' : `<div class="adm-bloco">
     <h3>QR das mesas</h3>
     <p class="dica">Gera um QR por mesa: o cliente lê o código e o pedido já vem com o número da mesa.</p>
     <div class="adm-form">
@@ -2033,7 +2097,7 @@ function configHTML(){
       <button class="adm-add-foto" onclick="imprimirQRMesas()">Imprimir</button>
     </div>
     <div id="qrMesas" class="qr-mesas">${qrMesasHTML}</div>
-  </div>
+  </div>`}
   <div class="adm-bloco">
     <h3>A minha conta</h3>
     <p class="dica">Sessão: ${esc(sessao ? sessao.email : '—')}</p>
@@ -2071,11 +2135,20 @@ function guardarConfig(){
     dias: [...document.querySelectorAll('.cfgDia')].filter(i => i.checked).map(i => +i.value),
   };
   TENANTE.feriados = ($('cfgFeriados').value || '').split(/[\s,;]+/).map(x => x.trim()).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x)).slice(0, 60);
+  TENANTE.tipo = ($('cfgTipo') && $('cfgTipo').value === 'loja') ? 'loja' : 'restaurante';
+  TENANTE.zonas = (($('cfgZonas') && $('cfgZonas').value) || '').split('\n').map(l => {
+    const m = /^(.+?):\s*([\d\s.,]+)$/.exec(l.trim());
+    if (!m) return null;
+    const nome = m[1].trim();
+    const valor = parseInt(m[2].replace(/\D/g, ''), 10);
+    return nome && Number.isFinite(valor) ? { nome, valor } : null;
+  }).filter(Boolean).slice(0, 20);
   TENANTE.endereco = ($('cfgEndereco').value || '').trim() || TENANTE.endereco;
   TENANTE.cidade = ($('cfgCidade').value || '').trim() || TENANTE.cidade;
   CONFIG.nome = TENANTE.nome;
   CONFIG.whatsapp = TENANTE.whatsapp;
   guardarTenant();
+  aplicarTipo(); renderCategorias(); renderMenu();
   aplicarMarca(); renderAdmin(); toast('Dados guardados');
 }
 
@@ -2271,7 +2344,7 @@ function lojasHTML(){
         return `<div class="loja-card">
           <span class="loja-logo">${esc(String(marca).slice(0,1).toUpperCase())}</span>
           <div class="loja-info">
-            <b>${esc(marca)} <span class="pill-plano ${s.ativa ? '' : 'off'}">${s.ativa ? 'Plano ativo' : 'Sem plano'}</span>${s.agenteAtivo ? ' <span class="pill-plano wa">WhatsApp</span>' : ''}</b>
+            <b>${esc(marca)} <span class="pill-plano ${s.ativa ? '' : 'off'}">${s.ativa ? 'Plano ativo' : 'Sem plano'}</span>${s.agenteAtivo ? ' <span class="pill-plano wa">WhatsApp</span>' : ''} <span class="pill-plano off">${l.dados && l.dados.tipo === 'loja' ? 'Loja' : 'Restaurante'}</span></b>
             <small>/${esc(l.id)} · ${s.ativa ? 'válido até ' + dataCurta(s.fim) : 'sem plano'} · ${s.patrocinioDias || 0} dias de patrocínio${s.agenteAtivo ? ' · agente até ' + dataCurta(s.agenteFim) : ''}</small>
           </div>
           <div class="loja-acoes">
@@ -2289,7 +2362,11 @@ function lojasHTML(){
         <p class="adm-secao" style="margin:0 0 8px">Dados da loja</p>
         <div class="adm-form">
           <input id="novaLojaId" placeholder="identificador (ex.: burger-luanda)">
-          <input id="novaLojaNome" placeholder="Nome do restaurante">
+          <input id="novaLojaNome" placeholder="Nome do restaurante/loja">
+          <select id="novaLojaTipo">
+            <option value="restaurante">Restaurante</option>
+            <option value="loja">Loja de diversos</option>
+          </select>
           <input id="novaLojaMarca" placeholder="Marca (ex.: BURGER)">
           <input id="novaLojaWhats" placeholder="WhatsApp da loja (9XX XXX XXX)" inputmode="tel">
           <input id="novaLojaEndereco" placeholder="Endereço">
@@ -2325,7 +2402,8 @@ function criarLojaUI(){
     id,
     dados: {
       marca: ($('novaLojaMarca').value || '').trim() || nome.toUpperCase(),
-      sub: 'Restaurante',
+      tipo: ($('novaLojaTipo') && $('novaLojaTipo').value) || 'restaurante',
+      sub: (($('novaLojaTipo') && $('novaLojaTipo').value) === 'loja') ? 'Loja de diversos' : 'Restaurante',
       nome,
       whatsapp: ($('novaLojaWhats').value || '').replace(/\D/g, ''),
       endereco: ($('novaLojaEndereco').value || '').trim(),
@@ -2392,8 +2470,8 @@ function renderNav(){
     if (sessao.papel === 'cozinha') itens = itens.slice(0, 2);
   } else {
     itens = [
-      { rot:'Menu', icone:'menu', acao:"mudarEcra('ecraMenu')", ativo: ecraAtivo() === 'ecraMenu' },
-      { rot:'Pedidos', icone:'pedidos', acao:"mudarEcra('ecraPedidos')", ativo: ecraAtivo() === 'ecraPedidos' },
+      { rot: ehLoja() ? 'Catálogo' : 'Menu', icone:'menu', acao:"mudarEcra('ecraMenu')", ativo: ecraAtivo() === 'ecraMenu' },
+      { rot: ehLoja() ? 'Encomendas' : 'Pedidos', icone:'pedidos', acao:"mudarEcra('ecraPedidos')", ativo: ecraAtivo() === 'ecraPedidos' },
       { rot:'Clube', icone:'clube', acao:"mudarEcra('ecraClube')", ativo: ecraAtivo() === 'ecraClube' },
       { rot:'Info', icone:'info', acao:"mudarEcra('ecraInfo')", ativo: ecraAtivo() === 'ecraInfo' },
     ];
@@ -2420,6 +2498,23 @@ function fecharTudo(){
 document.addEventListener('keydown', e => { if (e.key === 'Escape') fecharTudo(); });
 
 /* ---------- arranque ---------- */
+/* Adapta a interface ao tipo de negócio: restaurante (PITAAKI) ou loja (Compraki). */
+function aplicarTipo(){
+  document.body.classList.toggle('tipo-loja', ehLoja());
+  if (!ehLoja()) return;
+  const q = (sel, t) => { const el = document.querySelector(sel); if (el) el.textContent = t; };
+  const cta = document.querySelector('.hero-cta');
+  q('.hero-kicker', 'Loja de diversos');
+  q('.hero h1', 'Tudo o que precisas, num só lugar.');
+  q('.hero p', 'Casa, tecnologia, moda e beleza. Encomenda hoje e recebe em casa.');
+  if (cta) cta.childNodes[0].textContent = 'Ver catálogo ';
+  const p1 = document.querySelector('.hero-pontos > div:nth-child(1)');
+  if (p1) p1.innerHTML = '<b>24–48h</b>Envio em Luanda';
+  const h2 = document.querySelector('#menu-inicio h2');
+  if (h2) h2.textContent = 'O nosso catálogo';
+  const busca = document.getElementById('busca');
+  if (busca) busca.placeholder = 'Procurar na loja…';
+}
 function aplicarMarca(){
   document.title = TENANTE.marca + ' · ' + TENANTE.sub;
   /* SEO e partilha (WhatsApp/redes): título, descrição e imagem por loja. */
@@ -2473,7 +2568,7 @@ function aplicarTema(){
 }
 function guardarTenant(){
   const c = {};
-  ['marca','sub','nome','whatsapp','endereco','cidade','logo','capa','cor','fidelidade','taxaEntrega','entregas','horario','feriados'].forEach(k => { if (TENANTE[k] !== undefined) c[k] = TENANTE[k]; });
+  ['marca','sub','nome','whatsapp','endereco','cidade','logo','capa','cor','fidelidade','taxaEntrega','entregas','horario','feriados','tipo','zonas'].forEach(k => { if (TENANTE[k] !== undefined) c[k] = TENANTE[k]; });
   localStorage.setItem(TENANTE.id + '_cfg', JSON.stringify(c));
   if (window.SYNC) SYNC.tenantGuardado(c);
 }
@@ -2528,6 +2623,7 @@ function reporTema(){
   TENANTE.cor = null;
   guardarTenant(); aplicarTema(); renderAdmin();
 }
+aplicarTipo();
 aplicarMarca();
 const conviteUrl = new URLSearchParams(location.search).get('convite');
 const emailConvite = new URLSearchParams(location.search).get('email') || '';

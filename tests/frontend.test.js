@@ -114,6 +114,18 @@ test('frontend: loja nova arranca sem produtos', () => {
   dom.window.close();
 });
 
+test('frontend: face de loja (Compraki) adapta o design', () => {
+  const dom = montar('https://compraki.vercel.app/');
+  const doc = dom.window.document;
+  assert.ok(doc.body.classList.contains('tipo-loja'));
+  assert.equal(doc.querySelector('.hero-kicker').textContent, 'Loja de diversos');
+  assert.equal(doc.querySelector('#menu-inicio h2').textContent, 'O nosso catálogo');
+  assert.equal(doc.querySelectorAll('#grelha .prato').length, 12);
+  const chips = [...doc.querySelectorAll('#categorias .chip')].map(c => c.textContent);
+  assert.ok(chips.includes('Favoritos'));
+  dom.window.close();
+});
+
 test('frontend: cartão do clube em cashback mostra o saldo em Kz', () => {
   const dom = montar();
   const w = dom.window;
