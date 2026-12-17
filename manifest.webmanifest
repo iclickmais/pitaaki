@@ -1,6 +1,6 @@
 {
-  "name": "PITAAKI",
-  "short_name": "PITAAKI",
+  "name": "CompraAqui",
+  "short_name": "CompraAqui",
   "description": "Menu digital, encomendas e gestão para restaurantes angolanos",
   "start_url": "./",
   "scope": "./",

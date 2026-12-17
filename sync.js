@@ -256,7 +256,7 @@
         if (typeof atividade !== 'undefined') atividade = lista;
         if (avisar && lista.length) {
           const novas = lista.filter(e => (e.d || 0) > Math.max(vistas, inicioSync));
-          if (novas.length) notificacoes.mostrar('Novo em ' + (typeof TENANTE !== 'undefined' ? TENANTE.marca : 'PITAAKI'), novas[0].txt || 'Atividade nova');
+          if (novas.length) notificacoes.mostrar('Novo em ' + (typeof TENANTE !== 'undefined' ? TENANTE.marca : 'CompraAqui'), novas[0].txt || 'Atividade nova');
         }
         const badge = document.getElementById('badgeAtividade');
         if (badge) {

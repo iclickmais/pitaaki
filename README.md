@@ -1,4 +1,4 @@
-# PITAAKI · Kuzola Burger House
+# CompraAqui · plataforma para restaurantes e lojas
 
 PWA de menu digital, encomendas e painel de gestão para hamburguerias angolanas.
 Frontend estático (um `index.html`) + funções serverless na Vercel. **Sem Supabase**:

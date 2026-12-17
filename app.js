@@ -12,8 +12,8 @@ const TENANTES = {
     id:'sabor-do-norte', tipo:'restaurante', marca:'SABOR DO NORTE', sub:'Cozinha & Grill', nome:'Sabor do Norte',
     whatsapp:'244923000111', endereco:'Rua 1, Morro Bento', cidade:'Luanda · Angola',
   },
-  'compraki': {
-    id:'compraki', tipo:'loja', marca:'COMPRAKI', sub:'Loja de diversos', nome:'Compraki',
+  'compraaqui': {
+    id:'compraaqui', tipo:'loja', marca:'COMPRAAQUI', sub:'Loja de diversos', nome:'CompraAqui',
     whatsapp:'244921346544', endereco:'Talatona, Luanda', cidade:'Luanda · Angola',
   },
 };
@@ -22,7 +22,7 @@ const TENANTE = (() => {
   if (location.protocol === 'file:') return { ...TENANTES['kuzola'] };
   const seg = location.pathname.split('/').filter(Boolean)[0];
   /* O domínio das lojas abre a face de loja; o resto abre restaurante. */
-  if (!seg) return { ...(TENANTES[/compraki/.test(host) ? 'compraki' : 'kuzola']) };
+  if (!seg) return { ...(TENANTES[/(compraaqui|compra-aqui|compraki)/.test(host) ? 'compraaqui' : 'kuzola']) };
   /* Qualquer caminho é uma loja: /nome-da-loja. A configuração vem do servidor. */
   return TENANTES[seg] || {
     id: seg, tipo:'restaurante', marca: seg.replace(/-/g, ' ').toUpperCase(), sub: 'Restaurante',
@@ -31,7 +31,7 @@ const TENANTE = (() => {
 })();
 const K = k => TENANTE.id + '_' + k;
 try { Object.assign(TENANTE, JSON.parse(localStorage.getItem(TENANTE.id + '_cfg') || '{}')); } catch(e){}
-/* Duas faces da mesma plataforma: restaurante (PITAAKI) e loja (Compraki). */
+/* Duas faces da mesma plataforma: restaurante e loja (CompraAqui). */
 const ehLoja = () => TENANTE.tipo === 'loja';
 
 const CONFIG = {
@@ -1236,7 +1236,7 @@ function onboardingHTML(){
   const novo = localStorage.getItem(K('bemvindo')) !== '1';
   return `<div class="adm-bloco">
     <h3>Preparar a loja <span class="adm-contagem">${feitos}/${passos.length}</span></h3>
-    ${novo ? `<p class="dica" style="margin-bottom:8px">Bem-vindo ao PITAAKI 👋 Configura a loja em poucos minutos: o progresso aparece aqui.</p>` : ''}
+    ${novo ? `<p class="dica" style="margin-bottom:8px">Bem-vindo ao CompraAqui 👋 Configura a loja em poucos minutos: o progresso aparece aqui.</p>` : ''}
     <div class="mk-barra" style="margin-bottom:10px"><i style="width:${Math.round(feitos / passos.length * 100)}%"></i></div>
     ${passos.map(([rot, ok, aba]) => `<div class="linha-top"><span>${ok ? '✓' : '○'} ${esc(rot)}</span>${ok ? '' : `<button class="mini-link" onclick="abrirAdminAba('${aba}')">abrir</button>`}</div>`).join('')}
     ${novo ? `<button class="adm-add-foto" style="margin-top:10px" onclick="localStorage.setItem(K('bemvindo'),'1');renderAdmin()">Entendi</button>` : ''}
@@ -1425,7 +1425,7 @@ async function imprimirTermico(num){
     if (!portaSerial.writable){ await portaSerial.open({ baudRate: 9600 }); }
     const lin = [
       '\x1B@', '\x1Ba\x01',
-      semAcentos(CONFIG.nome || 'PITAAKI') + '\n',
+      semAcentos(CONFIG.nome || 'CompraAqui') + '\n',
       'Pedido ' + p.num + '\n',
       semAcentos(p.modo === 'mesa' ? 'Mesa ' + (p.mesa || '') : p.modo === 'recolha' ? 'Recolha na loja' : 'Entrega') + '\n',
       '\x1Ba\x00',
@@ -1956,7 +1956,7 @@ function gerarQRMesas(){
       <div class="mesa-flyer">Mesa ${i}</div>
       <div class="qr-caixa">${qr.createSvgTag({ cellSize: 4, margin: 0 })}</div>
       <div class="dica-flyer">Escaneia para ver o menu<br>e pedir sem sair da mesa</div>
-      <div class="base-flyer">PITAAKI</div>
+      <div class="base-flyer">CompraAqui</div>
     </div>`);
   }
   qrMesasHTML = itens.join('');
@@ -1975,7 +1975,7 @@ function imprimirQRMesas(){
 /* ---------- partilhar o menu ---------- */
 async function partilharMenu(){
   const url = location.origin + '/' + TENANTE.id;
-  const texto = `Vê o menu do ${TENANTE.nome} no PITAAKI: ${url}`;
+  const texto = `Vê o menu do ${TENANTE.nome} no CompraAqui: ${url}`;
   try {
     if (navigator.share){ await navigator.share({ title: TENANTE.nome, text: texto, url }); return; }
   } catch (e){ if (e && e.name === 'AbortError') return; }
@@ -2065,8 +2065,8 @@ function configHTML(){
     </div>
     <div class="campo"><label>Feriados / dias fechados (uma data por linha, AAAA-MM-DD)</label><textarea id="cfgFeriados" rows="2" placeholder="2026-12-25">${esc((TENANTE.feriados || []).join('\n'))}</textarea></div>
     <div class="campo"><label>Tipo de negócio</label><select id="cfgTipo">
-      <option value="restaurante" ${ehLoja() ? '' : 'selected'}>Restaurante · PITAAKI</option>
-      <option value="loja" ${ehLoja() ? 'selected' : ''}>Loja de diversos · Compraki</option>
+      <option value="restaurante" ${ehLoja() ? '' : 'selected'}>Restaurante</option>
+      <option value="loja" ${ehLoja() ? 'selected' : ''}>Loja de diversos</option>
     </select></div>
     <div class="campo"><label>Zonas de entrega (uma por linha: Zona: valor)</label><textarea id="cfgZonas" rows="3" placeholder="Talatona: 1500">${esc(zonasLoja().map(z => z.nome + ': ' + z.valor).join('\n'))}</textarea></div>
     <button class="botao-cheio" onclick="guardarConfig()"><span>Guardar dados</span></button>
@@ -2274,8 +2274,8 @@ function marketingHTML(){
 
     <div class="adm-bloco">
       <h3>Como pagar</h3>
-      <p class="mk-nota">Pede o plano, faz o pagamento por Multicaixa Express ou transferência e envia o comprovativo por WhatsApp. O patrocínio é ativado quando a PITAAKI confirmar o pagamento.</p>
-      <div class="mk-iban">Transferência: <b>${PLATAFORMA.iban}</b> · ${PLATAFORMA.banco} · ${PLATAFORMA.titular}<br>Multicaixa Express / WhatsApp: <b>${waTexto()}</b><br>Fazemos tudo: <b>flyer, marketing pago e orgânico</b> (Facebook e Instagram da PITAAKI) + link patrocinado no app.</div>
+      <p class="mk-nota">Pede o plano, faz o pagamento por Multicaixa Express ou transferência e envia o comprovativo por WhatsApp. O patrocínio é ativado quando o CompraAqui confirmar o pagamento.</p>
+      <div class="mk-iban">Transferência: <b>${PLATAFORMA.iban}</b> · ${PLATAFORMA.banco} · ${PLATAFORMA.titular}<br>Multicaixa Express / WhatsApp: <b>${waTexto()}</b><br>Fazemos tudo: <b>flyer, marketing pago e orgânico</b> (Facebook e Instagram do CompraAqui) + link patrocinado no app.</div>
       ${pendentes.length ? `<p class="dica" style="margin-top:10px">A aguardar confirmação:</p>${pendentes.map(p => `<div class="mk-pag"><span><b>${esc(rotuloPlano(p))}</b> · ${kz0(p.valor)}<br><small>Ref. ${esc(p.id)}</small></span><span class="pill">Pendente</span></div>`).join('')}` : ''}
     </div>
 
@@ -2498,7 +2498,7 @@ function fecharTudo(){
 document.addEventListener('keydown', e => { if (e.key === 'Escape') fecharTudo(); });
 
 /* ---------- arranque ---------- */
-/* Adapta a interface ao tipo de negócio: restaurante (PITAAKI) ou loja (Compraki). */
+/* Adapta a interface ao tipo de negócio: restaurante ou loja. */
 function aplicarTipo(){
   document.body.classList.toggle('tipo-loja', ehLoja());
   if (!ehLoja()) return;
@@ -2528,7 +2528,7 @@ function aplicarMarca(){
   meta('og:title', document.title);
   meta('og:description', `Pede no ${TENANTE.nome}: menu, entrega ou recolha e clube de fidelidade.`);
   meta('og:type', 'website');
-  meta('og:site_name', 'PITAAKI');
+  meta('og:site_name', 'CompraAqui');
   const capa = resolverFoto(TENANTE.capa);
   if (capa) meta('og:image', /^https?:/.test(capa) ? capa : location.origin + capa);
   const set = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };

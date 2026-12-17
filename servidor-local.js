@@ -74,6 +74,6 @@ const servidor = http.createServer(async (req, res) => {
 });
 
 servidor.listen(PORT, () => {
-  console.log(`PITAAKI em http://localhost:${PORT}`);
+  console.log(`CompraAqui em http://localhost:${PORT}`);
   console.log(process.env.BLOB_READ_WRITE_TOKEN ? 'Dados: Vercel Blob' : 'Dados: .dados/ (local)');
 });

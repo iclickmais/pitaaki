@@ -1,4 +1,4 @@
-const CACHE = 'pitaaki-v9';
+const CACHE = 'compraaqui-v10';
 const ASSETS = [
   './', './index.html', './styles.css', './app.js', './manifest.webmanifest',
   './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png',
@@ -50,7 +50,7 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) {}
-  const titulo = d.titulo || 'PITAAKI · novo pedido';
+  const titulo = d.titulo || 'CompraAqui · novo pedido';
   e.waitUntil(self.registration.showNotification(titulo, {
     body: d.corpo || '',
     icon: './icon-192.png',

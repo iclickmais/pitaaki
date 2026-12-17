@@ -114,8 +114,8 @@ test('frontend: loja nova arranca sem produtos', () => {
   dom.window.close();
 });
 
-test('frontend: face de loja (Compraki) adapta o design', () => {
-  const dom = montar('https://compraki.vercel.app/');
+test('frontend: face de loja adapta o design', () => {
+  const dom = montar('https://compraaqui.vercel.app/');
   const doc = dom.window.document;
   assert.ok(doc.body.classList.contains('tipo-loja'));
   assert.equal(doc.querySelector('.hero-kicker').textContent, 'Loja de diversos');

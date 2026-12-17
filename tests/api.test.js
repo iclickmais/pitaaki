@@ -1,4 +1,4 @@
-﻿// Testes da API do PITAAKI (armazenamento local, sem Vercel Blob).
+﻿// Testes da API do CompraAqui (armazenamento local, sem Vercel Blob).
 // Executar: npm test   (ou: node --test tests/)
 const test = require('node:test');
 const assert = require('node:assert');
