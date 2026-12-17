@@ -62,8 +62,32 @@ input,textarea,select{font:inherit;color:inherit}
 .hero-card::after{content:"";position:absolute;right:-40px;bottom:-50px;width:220px;height:220px;opacity:.14;pointer-events:none;
   background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 160'%3E%3Cpath d='M30 70q0-42 70-42t70 42v8q-70 12-140 0z' fill='%23E8A54B'/%3E%3Cpath d='M28 84q36 14 72 0t72 0l-4 10q-34 12-68 0t-68 0z' fill='%237BA05B'/%3E%3Crect x='34' y='98' width='132' height='16' rx='8' fill='%236B3E26'/%3E%3Cpath d='M36 118h128q0 22-64 22t-64-22z' fill='%23E8A54B'/%3E%3C/svg%3E") center/contain no-repeat}
 .hero-kicker{font-size:10.5px;letter-spacing:.3em;text-transform:uppercase;color:var(--ouro-2);margin-bottom:10px}
-/* ---------- Face de loja (Compraki) ---------- */
-.tipo-loja .hero-card::after{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 160'%3E%3Cpath d='M50 58h100l-10 80H60z' fill='%23E8A54B'/%3E%3Cpath d='M74 58v-8a26 26 0 0 1 52 0v8' fill='none' stroke='%23E8A54B' stroke-width='7'/%3E%3C/svg%3E") center/contain no-repeat}
+/* ---------- Face de loja (CompraAqui) · elegante ---------- */
+.tipo-loja .hero-card{padding:30px 24px 26px}
+.tipo-loja .hero-card::after{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 160'%3E%3Cpath d='M50 58h100l-10 80H60z' fill='%23E8A54B'/%3E%3Cpath d='M74 58v-8a26 26 0 0 1 52 0v8' fill='none' stroke='%23E8A54B' stroke-width='7'/%3E%3C/svg%3E") center/contain no-repeat;opacity:.09;width:190px;height:190px}
+.tipo-loja .hero-kicker{letter-spacing:.34em}
+.tipo-loja .hero-card h1{font-size:33px;letter-spacing:-.015em;max-width:10em}
+.tipo-loja .hero-card p{max-width:26em}
+.tipo-loja .hero-cta{background:var(--creme)}
+.tipo-loja .hero-pontos div b{font-size:15px;letter-spacing:.01em}
+.tipo-loja .secao-titulo{margin-top:4px;border-top:1px solid var(--linha);padding-top:20px}
+.tipo-loja .secao-titulo h2{font-size:23px;letter-spacing:-.01em}
+.tipo-loja .chip-sep{width:1px;height:18px;background:var(--linha);flex:none;margin:0 3px;align-self:center}
+.tipo-loja .chip.ordem{border-style:dashed;font-weight:500}
+.tipo-loja .chip.ordem.ativo{border-style:solid;background:rgba(212,166,63,.16);border-color:rgba(212,166,63,.5);color:var(--ouro-2)}
+.tipo-loja .prato{border-radius:20px;transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+.tipo-loja .prato:hover{transform:translateY(-3px);border-color:rgba(212,166,63,.35);box-shadow:0 16px 30px rgba(0,0,0,.35)}
+.tipo-loja .prato .arte{height:150px;background:linear-gradient(180deg,rgba(212,166,63,.10),transparent 72%)}
+.tipo-loja .prato .arte svg{width:104px}
+.tipo-loja .prato .corpo{padding:13px 14px 15px;gap:5px}
+.tipo-loja .prato h3{font-family:Fraunces,Georgia,serif;font-weight:500;font-size:15.5px;letter-spacing:0}
+.tipo-loja .prato p{font-size:11px;line-height:1.45}
+.tipo-loja .prato .preco{font-family:Fraunces,Georgia,serif;font-size:15px;font-weight:500;color:var(--creme);letter-spacing:.01em}
+.tipo-loja .prato .mais{width:24px;height:24px;background:none;border:1px solid var(--linha);color:var(--ouro-2);font-size:14px;font-weight:400}
+.tipo-loja .prato.esgotado .mais{background:none;color:var(--suave)}
+.tipo-loja .pesquisa{border-radius:14px}
+.tipo-loja .produto-arte{border-radius:20px}
+.tipo-loja .opcao-grupo h4{letter-spacing:.02em}
 .hero-card h1{font-family:Fraunces,Georgia,serif;font-weight:500;font-size:31px;line-height:1.12;letter-spacing:-.01em;max-width:9.5em}
 .hero-card p{color:var(--suave);font-size:13px;margin:12px 0 18px;max-width:24em}
 .hero-cta{display:inline-flex;align-items:center;gap:8px;background:var(--ouro);color:#14100C;font-weight:600;font-size:13.5px;padding:11px 18px;border-radius:99px;transition:transform var(--rapido),box-shadow var(--rapido)}

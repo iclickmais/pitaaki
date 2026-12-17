@@ -68,9 +68,13 @@ const servidor = http.createServer(async (req, res) => {
 
   // Estáticos
   const relativo = caminho === '/' ? 'index.html' : caminho.slice(1);
-  const ficheiro = path.resolve(RAIZ, relativo);
+  let ficheiro = path.resolve(RAIZ, relativo);
   if (!dentroDe(RAIZ, ficheiro)) { res.statusCode = 403; return res.end(); }
-  servirFicheiro(res, ficheiro);
+  /* Como na Vercel: caminhos de loja (/nome-da-loja) servem o index.html. */
+  fs.stat(ficheiro, (erro, st) => {
+    if (erro || !st.isFile()) ficheiro = path.resolve(RAIZ, 'index.html');
+    servirFicheiro(res, ficheiro);
+  });
 });
 
 servidor.listen(PORT, () => {

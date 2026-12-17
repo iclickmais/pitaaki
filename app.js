@@ -184,6 +184,8 @@ if (mesaAtual) modoEntrega = 'mesa';
 let moradasFav = JSON.parse(localStorage.getItem(K('moradas')) || '[]');
 /* Favoritos da loja (coração). */
 let favoritos = JSON.parse(localStorage.getItem(K('favoritos')) || '[]');
+/* Ordenação do catálogo da loja: novidade (ordem do menu), preço crescente/decrescente. */
+let ordemLoja = 'novidade';
 /* Identidade do cliente: depois do primeiro pedido, nome e número ficam guardados. */
 let identidade = JSON.parse(localStorage.getItem(K('identidade')) || 'null') || { nome:'', tel:'' };
 
@@ -237,12 +239,20 @@ function arte(cat, cor, cor2){
 function renderCategorias(){
   /* "Acompanhamentos" não é uma categoria à parte: aparece como extra na ficha do produto. */
   const cats = ['Tudo', ...(ehLoja() ? ['Favoritos'] : []), ...[...new Set(menu.map(m => m.cat).filter(Boolean))].filter(c => c !== 'Acompanhamentos')];
-  $('categorias').innerHTML = cats.map(c =>
+  let html = cats.map(c =>
     `<button class="chip ${c===categoriaAtiva?'ativo':''}" onclick="categoriaAtiva=${jsAttr(c)};renderCategorias();renderMenu()">${esc(c)}</button>`).join('');
+  if (ehLoja()){
+    html += `<span class="chip-sep" aria-hidden="true"></span>` + [['novidade','Novidades'],['preco-asc','Preço ↑'],['preco-desc','Preço ↓']].map(([id, rot]) =>
+      `<button class="chip ordem ${ordemLoja===id?'ativo':''}" onclick="ordemLoja='${id}';renderCategorias();renderMenu()">${rot}</button>`).join('');
+  }
+  $('categorias').innerHTML = html;
 }
 function renderMenu(){
   const q = ($('busca').value || '').toLowerCase().trim();
   const lista = menu.filter(m => m.disponivel !== false && (categoriaAtiva==='Tudo' || (categoriaAtiva==='Favoritos' ? favoritos.includes(m.id) : m.cat===categoriaAtiva)) && (!q || (m.nome+' '+m.desc).toLowerCase().includes(q)));
+  if (ehLoja() && ordemLoja !== 'novidade'){
+    lista.sort((a, b) => ordemLoja === 'preco-asc' ? precoEfetivo(a) - precoEfetivo(b) : precoEfetivo(b) - precoEfetivo(a));
+  }
   $('contagemMenu').textContent = lista.length + (ehLoja() ? ' produtos' : ' pratos');
   /* Enquanto a loja sincroniza e ainda não há menu, mostra esqueletos em vez de vazio. */
   if (window.__sincronizando && !menu.length){
