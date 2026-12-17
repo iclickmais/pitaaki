@@ -162,7 +162,7 @@ let pedidos = JSON.parse(localStorage.getItem(K('orders')) || '[]');
 let promoAplicada = localStorage.getItem(K('promo')) === CONFIG.promo;
 let categoriaAtiva = 'Tudo';
 let produtoAtual = null;
-let opcoes = { ponto:'Médio', extras:[], remover:[], variacoes:{}, qtd:1, nota:'' };
+let opcoes = { ponto:'Médio', extras:[], acomp:[], remover:[], variacoes:{}, qtd:1, nota:'' };
 let modoEntrega = 'entrega';
 let pagamento = 'Dinheiro';
 let usarCashback = localStorage.getItem(K('cashback_pref')) === 'usar';
@@ -235,7 +235,8 @@ function arte(cat, cor, cor2){
 
 /* ---------- menu ---------- */
 function renderCategorias(){
-  const cats = ['Tudo', ...(ehLoja() ? ['Favoritos'] : []), ...new Set(menu.map(m => m.cat).filter(Boolean))];
+  /* "Acompanhamentos" não é uma categoria à parte: aparece como extra na ficha do produto. */
+  const cats = ['Tudo', ...(ehLoja() ? ['Favoritos'] : []), ...[...new Set(menu.map(m => m.cat).filter(Boolean))].filter(c => c !== 'Acompanhamentos')];
   $('categorias').innerHTML = cats.map(c =>
     `<button class="chip ${c===categoriaAtiva?'ativo':''}" onclick="categoriaAtiva=${jsAttr(c)};renderCategorias();renderMenu()">${esc(c)}</button>`).join('');
 }
@@ -269,7 +270,7 @@ function abrirProduto(id){
   produtoAtual = menu.find(m => m.id === id);
   if (!produtoAtual) return;
   if (produtoAtual.stock === 0){ toast('Esgotado por agora'); return; }
-  opcoes = { ponto:'Médio', extras:[], remover:[], variacoes:{}, qtd:1, nota:'' };
+  opcoes = { ponto:'Médio', extras:[], acomp:[], remover:[], variacoes:{}, qtd:1, nota:'' };
   $('produtoNome').textContent = produtoAtual.nome;
   const extras = produtoAtual.extras || [];
   const galeria = [...(produtoAtual.fotos || []), ...(FOTOS[produtoAtual.id] ? [FOTOS[produtoAtual.id]] : [])];
@@ -279,6 +280,13 @@ function abrirProduto(id){
     <p class="prod-desc">${esc(produtoAtual.desc)}</p>
     <div style="font-size:18px;font-weight:700;color:var(--ouro-2)">${kz(produtoAtual.preco)}</div>
     ${ehLoja() ? `<button type="button" class="mini-link btn-fav" style="margin:6px 0 2px" onclick="alternarFavorito(${jsAttr(produtoAtual.id)}, this)">${ehFavorito(produtoAtual.id) ? '♥ Remover dos favoritos' : '♡ Guardar nos favoritos'}</button>` : ''}
+    ${(() => {
+      /* Acompanhamentos entram como extra no topo da ficha (não como categoria). */
+      const acomp = menu.filter(m => m.cat === 'Acompanhamentos' && m.disponivel !== false && m.id !== produtoAtual.id);
+      return acomp.length ? `<div class="opcao-grupo"><h4>Acompanhamentos <em>opcional</em></h4>
+        ${acomp.map(a => `<label class="opcao esc"><input type="checkbox" onchange="toggleAcomp(${jsAttr(a.id)}, this.checked)"><span>${esc(a.nome)}</span><span class="pr">${kz(precoEfetivo(a))}</span></label>`).join('')}
+      </div>` : '';
+    })()}
     ${(produtoAtual.variacoes || []).length ? `<div class="opcao-grupo"><h4>Escolhe o modelo</h4>
       ${produtoAtual.variacoes.map(v => `<div style="margin-bottom:8px">
         <div class="dica" style="margin-bottom:4px">${esc(v.nome)}</div>
@@ -307,6 +315,13 @@ function abrirProduto(id){
   abrirFolha('folhaProduto');
 }
 function toggleExtra(e, on){ opcoes.extras = on ? [...opcoes.extras, e] : opcoes.extras.filter(x => x !== e); atualizarTotal(); }
+function toggleAcomp(id, on){
+  const it = menu.find(m => m.id === id);
+  if (!it) return;
+  const entrada = { id, nome: it.nome, preco: precoEfetivo(it) };
+  opcoes.acomp = on ? [...opcoes.acomp, entrada] : opcoes.acomp.filter(x => x.id !== id);
+  atualizarTotal();
+}
 function toggleRemover(r, el){ el.classList.toggle('on'); opcoes.remover = el.classList.contains('on') ? [...opcoes.remover, r] : opcoes.remover.filter(x => x !== r); }
 function escolherVariacao(el){
   const grupo = el.dataset.grupo, valor = el.dataset.valor;
@@ -322,18 +337,19 @@ function alternarFavorito(id, btn){
   renderCategorias(); renderMenu();
 }
 function precoProduto(){
-  let p = produtoAtual.preco + opcoes.extras.length * 500;
+  let p = produtoAtual.preco + opcoes.extras.length * 500 + opcoes.acomp.reduce((s, a) => s + a.preco, 0);
   return p * opcoes.qtd;
 }
 function atualizarTotal(){ $('produtoTotal').textContent = kz(precoProduto()); }
 
 $('produtoAdicionar').addEventListener('click', () => {
   const varsel = Object.entries(opcoes.variacoes || {}).map(([g, v]) => g + ': ' + v);
-  const chave = JSON.stringify({ id:produtoAtual.id, ponto:opcoes.ponto, extras:opcoes.extras, remover:opcoes.remover, nota:opcoes.nota, variacoes:opcoes.variacoes });
-  const detalhes = [...(ehLoja() ? [] : [opcoes.ponto]), ...varsel, ...opcoes.extras, ...(opcoes.remover.length?['sem '+opcoes.remover.join(', ')]:[])].filter(Boolean).join(' · ');
+  const chave = JSON.stringify({ id:produtoAtual.id, ponto:opcoes.ponto, extras:opcoes.extras, acomp:opcoes.acomp.map(a => a.id), remover:opcoes.remover, nota:opcoes.nota, variacoes:opcoes.variacoes });
+  const detalhes = [...(ehLoja() ? [] : [opcoes.ponto]), ...varsel, ...opcoes.extras, ...opcoes.acomp.map(a => a.nome), ...(opcoes.remover.length?['sem '+opcoes.remover.join(', ')]:[])].filter(Boolean).join(' · ');
+  const valorExtras = opcoes.extras.length * 500 + opcoes.acomp.reduce((s, a) => s + a.preco, 0);
   const existente = carrinho.find(i => i.chave === chave);
   if (existente) existente.qtd += opcoes.qtd;
-  else carrinho.push({ chave, id:produtoAtual.id, nome:produtoAtual.nome, cat:produtoAtual.cat, base:precoEfetivo(produtoAtual), extras:opcoes.extras.length*500, qtd:opcoes.qtd, detalhes, nota:opcoes.nota });
+  else carrinho.push({ chave, id:produtoAtual.id, nome:produtoAtual.nome, cat:produtoAtual.cat, base:precoEfetivo(produtoAtual), extras:valorExtras, qtd:opcoes.qtd, detalhes, nota:opcoes.nota });
   guardar(); atualizarBadge(); fecharTudo(); toast(produtoAtual.nome + ' adicionado ao carrinho');
 });
 
@@ -565,6 +581,11 @@ function mostrarConfirmacao(p){
       <h2>Encomenda confirmada!</h2>
       <div class="num">${esc(p.num)}</div>
       <p>Obrigado, ${esc(p.nome.split(' ')[0])}. Já estamos a tratar do teu pedido.</p>
+      <details class="acomp-extra" style="margin:0 0 12px;padding:10px 0">
+        <summary>Acompanhamento do pedido <span class="pill-estado"><i></i>${esc(estadoAtual(p).estados[estadoAtual(p).atual].rotulo)}</span></summary>
+        <div class="linha-tempo" id="tempoPedido" data-num="${esc(p.num)}">${linhaTempo(p)}</div>
+        <p class="ao-vivo" style="margin:4px 0 0"><i></i>Estado atualizado em tempo real</p>
+      </details>
       <div class="recibo">
         ${p.itens.map(i=>`<div class="linha"><span>${i.qtd}× ${esc(i.nome)}</span><b>${kz(i.total)}</b></div>`).join('')}
         <div class="linha"><span>Subtotal</span><b>${kz(p.subtotal)}</b></div>
@@ -581,11 +602,6 @@ function mostrarConfirmacao(p){
       </button>
       <button class="botao-contorno" style="margin-top:9px" onclick="imprimirPedido(${jsAttr(p.num)})">Imprimir recibo</button>
       <button class="botao-contorno" onclick="fecharTudo();mudarEcra('ecraPedidos')">Acompanhar pedido</button>
-      <details class="acomp-extra">
-        <summary>Acompanhamento do pedido <span class="pill-estado"><i></i>${esc(estadoAtual(p).estados[estadoAtual(p).atual].rotulo)}</span></summary>
-        <div class="linha-tempo" id="tempoPedido" data-num="${esc(p.num)}">${linhaTempo(p)}</div>
-        <p class="ao-vivo" style="margin:4px 0 10px"><i></i>Estado atualizado em tempo real</p>
-      </details>
     </div>`;
   abrirFolha('folhaConfirmacao');
   setTimeout(() => { const el = document.querySelector('#folhaConfirmacao .folha-corpo'); if (el) el.scrollTop = 0; }, 30);

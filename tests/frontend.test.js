@@ -29,7 +29,7 @@ test('frontend: renderiza o menu, as categorias e a marca', () => {
   const dom = montar();
   const doc = dom.window.document;
   assert.equal(doc.querySelectorAll('#grelha .prato').length, 14);
-  assert.equal(doc.querySelectorAll('#categorias .chip').length, 5);
+  assert.equal(doc.querySelectorAll('#categorias .chip').length, 4);
   assert.equal(doc.querySelector('.logo-wrap').getAttribute('aria-label'), 'KUZOLA Burger House');
   dom.window.close();
 });
